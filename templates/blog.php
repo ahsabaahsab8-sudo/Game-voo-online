@@ -1,6 +1,7 @@
 <nav class="crumbs"><a href="<?= e(url('')) ?>">Home</a> &rsaquo; <span>Blog</span></nav>
 <h1 class="page-title">Blog</h1>
 <p class="muted lead">Tips, guides and ideas for getting more out of free online games.</p>
+<?= ad('blog_list') ?>
 <?php if ($posts): ?>
 <div class="posts">
   <?php foreach ($posts as $p): ?>

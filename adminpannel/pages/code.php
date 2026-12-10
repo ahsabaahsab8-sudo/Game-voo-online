@@ -1,10 +1,18 @@
 <?php
 $slots = [
     'header' => ['Below header (every page)', '728x90 Leaderboard / Responsive'],
-    'home' => ['Home & listing pages', '728x90 / Native Banner / In-Feed'],
+    'home' => ['Home & listing top', '728x90 / Native Banner / In-Feed'],
+    'home_mid' => ['Home — between New & Most Played', '728x90 / Native Banner'],
+    'home_cat' => ['Home — between Category rows', '728x90 / Native Banner'],
+    'home_bottom' => ['Home — above About section', '728x90 / Native Banner'],
+    'game_top' => ['Game page — above player', '728x90 / Responsive'],
     'game_below' => ['Game page — below player', '728x90 / 468x60 / Responsive'],
-    'game_side' => ['Game page — sidebar', '300x250 / 160x600'],
+    'game_side' => ['Game page — sidebar top', '300x250 / 160x600'],
+    'game_side_bottom' => ['Game page — sidebar bottom', '300x250 / 160x600'],
     'article' => ['Blog article — top', 'In-Article / Native / 300x250'],
+    'article_bottom' => ['Blog article — bottom', '728x90 / Native Banner'],
+    'blog_list' => ['Blog listing page', '728x90 / Native Banner'],
+    'page_top' => ['Static pages (About/Privacy/etc.)', '728x90 / Responsive'],
     'footer' => ['Above footer (every page)', '728x90 / Native Banner'],
 ];
 $modes = [
@@ -41,6 +49,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     set_setting('adsterra_popunder', (string)($_POST['adsterra_popunder'] ?? ''));
     set_setting('adsterra_popunder_pos', ($_POST['adsterra_popunder_pos'] ?? 'body') === 'head' ? 'head' : 'body');
     set_setting('adsterra_socialbar', (string)($_POST['adsterra_socialbar'] ?? ''));
+    set_setting('adsterra_smartlink', trim((string)($_POST['adsterra_smartlink'] ?? '')));
+    set_setting('adsterra_smartlink_interval', (string)max(5, min(600, (int)($_POST['adsterra_smartlink_interval'] ?? 30))));
+    set_setting('adsterra_default_wide', (string)($_POST['adsterra_default_wide'] ?? ''));
+    set_setting('adsterra_default_side', (string)($_POST['adsterra_default_side'] ?? ''));
     foreach (array_keys($slots) as $k) {
         set_setting('adsterra_' . $k, (string)($_POST['adsterra_' . $k] ?? ''));
     }
@@ -63,13 +75,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect(aurl('code'));
 }
 
-$adsOn = setting('ads_enabled', '1') === '1';
-$noAdsOnGame = setting('no_ads_on_game', '1') === '1';
+$adsOn = setting('ads_enabled', '0') === '1';
+$noAdsOnGame = setting('no_ads_on_game', '0') === '1';
 $adMode = setting('ad_mode', 'adsterra_first');
 $showLbl = setting('ad_show_label', '1') === '1';
-$asOn = setting('adsterra_enabled', '1') === '1';
-$gaOn = setting('adsense_enabled', '1') === '1';
-$gaAuto = setting('adsense_auto_ads', '1') === '1';
+$asOn = setting('adsterra_enabled', '0') === '1';
+$gaOn = setting('adsense_enabled', '0') === '1';
+$gaAuto = setting('adsense_auto_ads', '0') === '1';
 $popPos = setting('adsterra_popunder_pos', 'body');
 ?>
 <form method="post" class="panel form"><?= csrf_field() ?>
@@ -119,7 +131,24 @@ $popPos = setting('adsterra_popunder_pos', 'body');
         <option value="head" <?= $popPos === 'head' ? 'selected' : '' ?>>Inside &lt;head&gt;</option>
       </select>
     </label>
-    <h3>Adsterra Banner &amp; Native Slots</h3>
+    <div class="cols">
+      <label>Smartlink URL <small>(opens on user click with cooldown)</small>
+        <input name="adsterra_smartlink" value="<?= e(setting('adsterra_smartlink')) ?>" placeholder="https://www.highperformanceformat.com/...">
+      </label>
+      <label>Smartlink Cooldown (seconds) <small>(default: 30 seconds)</small>
+        <input type="number" min="5" max="600" name="adsterra_smartlink_interval" value="<?= e(setting('adsterra_smartlink_interval', 30)) ?>">
+      </label>
+    </div>
+    <h3>Auto-Fill Banners <small class="muted">(paste once to fill every empty banner zone site-wide)</small></h3>
+    <div class="cols">
+      <label>Default Wide Banner <small>(auto-fills all 12 wide slots unless overridden below)</small>
+        <textarea name="adsterra_default_wide" rows="3" class="mono" placeholder="Paste 728x90 or Native Banner code"><?= e(setting('adsterra_default_wide')) ?></textarea>
+      </label>
+      <label>Default Sidebar Banner <small>(auto-fills game sidebar top &amp; bottom)</small>
+        <textarea name="adsterra_default_side" rows="3" class="mono" placeholder="Paste 300x250 or 160x600 code"><?= e(setting('adsterra_default_side')) ?></textarea>
+      </label>
+    </div>
+    <h3>Adsterra Banner &amp; Native Slots (Optional Overrides)</h3>
     <div class="cols">
       <?php foreach ($slots as $k => $info): ?>
       <label><?= e($info[0]) ?> <small>(<?= e($info[1]) ?>)</small>

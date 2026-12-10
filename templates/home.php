@@ -19,10 +19,14 @@
   <?= game_grid($latestShow) ?>
 </section>
 
+<?= ad('home_mid') ?>
+
 <section>
   <div class="sec-head"><h2>&#127942; Most Played</h2></div>
   <?= game_grid($popular, 'grid-sm') ?>
 </section>
+
+<?= ad('home_cat') ?>
 
 <?php foreach ($catRows as $cr): list($c, $gs) = $cr; ?>
 <section>
@@ -44,5 +48,7 @@
   </div>
 </section>
 <?php endif; ?>
+
+<?= ad('home_bottom') ?>
 
 <section class="about-box prose"><?= fill_tokens(setting('home_about')) ?></section>

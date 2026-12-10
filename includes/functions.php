@@ -178,14 +178,18 @@ function is_game_page($set = null) {
     return $flag;
 }
 function suppress_game_ads() {
-    return is_game_page() && setting('no_ads_on_game', '1') === '1';
+    return is_game_page() && setting('no_ads_on_game', '0') === '1';
 }
 function ad($slot) {
-    if (setting('ads_enabled', '1') !== '1' || suppress_game_ads()) { return ''; }
+    if (setting('ads_enabled', '0') !== '1' || suppress_game_ads()) { return ''; }
     $mode = setting('ad_mode', 'adsterra_first');
-    $asOn = setting('adsterra_enabled', '1') === '1' && $mode !== 'adsense_only';
-    $gaOn = setting('adsense_enabled', '1') === '1' && $mode !== 'adsterra_only';
+    $asOn = setting('adsterra_enabled', '0') === '1' && $mode !== 'adsense_only';
+    $gaOn = setting('adsense_enabled', '0') === '1' && $mode !== 'adsterra_only';
     $as = $asOn ? trim(setting('adsterra_' . $slot)) : '';
+    if ($asOn && $as === '') {
+        $isSide = in_array($slot, ['game_side', 'game_side_bottom'], true);
+        $as = trim(setting($isSide ? 'adsterra_default_side' : 'adsterra_default_wide'));
+    }
     $ga = $gaOn ? trim(setting('adsense_' . $slot)) : '';
     $custom = trim(setting('ad_' . $slot));
     $parts = [];
@@ -230,15 +234,20 @@ function head_code() {
 }
 function body_end_code() {
     $out = [];
-    if (setting('ads_enabled', '1') === '1' && !suppress_game_ads()) {
+    if (setting('ads_enabled', '0') === '1' && !suppress_game_ads()) {
         $mode = setting('ad_mode', 'adsterra_first');
-        if (setting('adsterra_enabled', '1') === '1' && $mode !== 'adsense_only') {
+        if (setting('adsterra_enabled', '0') === '1' && $mode !== 'adsense_only') {
             if (setting('adsterra_popunder_pos', 'body') !== 'head') {
                 $pop = trim(setting('adsterra_popunder'));
                 if ($pop !== '') { $out[] = $pop; }
             }
             $sb = trim(setting('adsterra_socialbar'));
             if ($sb !== '') { $out[] = $sb; }
+            $sl = trim(setting('adsterra_smartlink'));
+            if ($sl !== '' && preg_match('~^https?://~i', $sl)) {
+                $sec = max(5, min(600, (int)setting('adsterra_smartlink_interval', 30)));
+                $out[] = '<script>(function(){var u=' . json_encode($sl) . ',ms=' . ($sec * 1000) . ',k="gvo_sl_ts";function go(e){if(e&&e.target&&e.target.closest&&e.target.closest("input,textarea,select"))return;var now=Date.now(),last=0;try{last=parseInt(sessionStorage.getItem(k)||"0",10)||0}catch(_){}if(now-last>=ms){try{sessionStorage.setItem(k,String(now))}catch(_){}window.open(u,"_blank","noopener,noreferrer")}}document.addEventListener("click",go,true);})();</script>';
+            }
         }
     }
     $extra = trim(setting('body_end_code'));

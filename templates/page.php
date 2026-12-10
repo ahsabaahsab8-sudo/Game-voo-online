@@ -1,6 +1,7 @@
 <nav class="crumbs"><a href="<?= e(url('')) ?>">Home</a> &rsaquo; <span><?= e($p['title']) ?></span></nav>
 <article class="article narrow">
   <h1 class="page-title"><?= e($p['title']) ?></h1>
+  <?= ad('page_top') ?>
   <div class="prose"><?= fill_tokens($p['content']) ?></div>
   <?php if ($p['slug'] === 'contact-us'): ?>
     <?php if ($sent): ?><div class="notice ok">Thank you! Your message has been received. We will get back to you soon.</div>

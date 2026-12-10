@@ -8,6 +8,7 @@ echo jsonld(['@context' => 'https://schema.org', '@type' => 'VideoGame', 'name' 
 <div class="game-layout">
   <div class="game-main">
     <h1 class="page-title"><?= e($g['title']) ?></h1>
+    <?= ad('game_top') ?>
     <div class="player" id="player" data-src="<?= e(frame_src($g)) ?>">
       <div class="cover" style="background-image:url('<?= e(asset($g['banner'] ?: $g['thumb'])) ?>')">
         <div class="cover-in">
@@ -32,6 +33,7 @@ echo jsonld(['@context' => 'https://schema.org', '@type' => 'VideoGame', 'name' 
     <?= ad('game_side') ?>
     <h3>More games you may like</h3>
     <div class="grid grid-side"><?php foreach (array_slice($related, 0, 6) as $r) { echo game_card($r); } ?></div>
+    <?= ad('game_side_bottom') ?>
   </aside>
 </div>
 <section>

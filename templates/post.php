@@ -9,6 +9,7 @@ echo jsonld(['@context' => 'https://schema.org', '@type' => 'Article', 'headline
   <?php if ($post['image']): ?><img class="article-img" src="<?= e(asset($post['image'])) ?>" alt="<?= e($post['title']) ?>"><?php endif; ?>
   <?= ad('article') ?>
   <div class="prose"><?= fill_tokens($post['content']) ?></div>
+  <?= ad('article_bottom') ?>
 </article>
 <section>
   <div class="sec-head"><h2>&#127918; Play these games</h2><a href="<?= e(url('games')) ?>">All games &rarr;</a></div>
