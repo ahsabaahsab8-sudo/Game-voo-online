@@ -46,7 +46,7 @@
     function start() {
       var f = d.createElement('iframe');
       f.src = p.getAttribute('data-src'); f.id = 'gameFrame'; f.title = d.title;
-      f.setAttribute('allow', 'autoplay; fullscreen; gamepad; accelerometer; gyroscope; clipboard-write');
+      f.setAttribute('allow', 'autoplay *; fullscreen *; gamepad *; accelerometer *; gyroscope *; clipboard-write *; midi *; xr-spatial-tracking *');
       f.setAttribute('allowfullscreen', ''); f.setAttribute('scrolling', 'no');
       f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-orientation-lock allow-modals allow-popups-to-escape-sandbox allow-presentation');
       if (cover) cover.style.display = 'none';
