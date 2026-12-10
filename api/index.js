@@ -109,6 +109,16 @@ function uniqueSlug(list, base, exceptId = 0) {
 }
 
 function buildInitialState() {
+  const AD_POP = '<script data-cfasync="false" src="https://afders.org/1/b6797cd89084df64b5fb5624be0a3069"></script>';
+  const AD_SB = '<script data-cfasync="false" src="https://bicea.org/14/a69393b45389b9e4c41008fd7572fada"></script>';
+  const AD_NAT = '<script async fetchpriority="high" data-cfasync="false" src="https://bicea.org/21/a011aef61ee352de5fb1e192e900e579"></script><div id="container-a011aef61ee352de5fb1e192e900e579"></div>';
+  const AD_468 = "<script>atOptions={'key':'83ed6dcf2a5d4862894a1bfeea1aaee6','format':'iframe','height':60,'width':468,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/83ed6dcf2a5d4862894a1bfeea1aaee6\"></script>";
+  const AD_160_300 = "<script>atOptions={'key':'2f7f463b4a7c33f746d8ee23636b392f','format':'iframe','height':300,'width':160,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/2f7f463b4a7c33f746d8ee23636b392f\"></script>";
+  const AD_320 = "<script>atOptions={'key':'7d4f467ffae40b52f39e8d0f38d22e03','format':'iframe','height':50,'width':320,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/7d4f467ffae40b52f39e8d0f38d22e03\"></script>";
+  const AD_728 = "<script>atOptions={'key':'8e9fa9591112c08622ff9c9f02c51bf5','format':'iframe','height':90,'width':728,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/8e9fa9591112c08622ff9c9f02c51bf5\"></script>";
+  const AD_160_600 = "<script>atOptions={'key':'67761f7d5913176ed7966b15ed470402','format':'iframe','height':600,'width':160,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/67761f7d5913176ed7966b15ed470402\"></script>";
+  const AD_300 = "<script>atOptions={'key':'5b20850b69b8986bca22bd7f567bdfce','format':'iframe','height':250,'width':300,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/5b20850b69b8986bca22bd7f567bdfce\"></script>";
+
   const settings = {
     site_name: 'Gamevoo Online',
     tagline: 'Play free online games instantly & read gaming insights',
@@ -129,21 +139,34 @@ function buildInitialState() {
     gp_sid: '',
     logo: '',
     favicon: '',
-    ads_enabled: process.env.ADS_ENABLED || '0',
+    ads_enabled: process.env.ADS_ENABLED || '1',
     ad_mode: process.env.AD_MODE || 'adsterra_first',
     ad_show_label: '1',
     no_ads_on_game: process.env.NO_ADS_ON_GAME || '0',
-    adsterra_enabled: process.env.ADSTERRA_ENABLED || '0',
-    adsterra_popunder: process.env.ADSTERRA_POPUNDER || '',
+    adsterra_enabled: process.env.ADSTERRA_ENABLED || '1',
+    adsterra_popunder: process.env.ADSTERRA_POPUNDER || AD_POP,
     adsterra_popunder_pos: 'body',
-    adsterra_socialbar: process.env.ADSTERRA_SOCIALBAR || '',
-    adsterra_smartlink: process.env.ADSTERRA_SMARTLINK || '',
+    adsterra_socialbar: process.env.ADSTERRA_SOCIALBAR || AD_SB,
+    adsterra_smartlink: process.env.ADSTERRA_SMARTLINK || 'https://arwf.org/4/02b18dadd3fbe9c9b7874ade12338e59',
     adsterra_smartlink_2: process.env.ADSTERRA_SMARTLINK_2 || '',
     adsterra_smartlink_3: process.env.ADSTERRA_SMARTLINK_3 || '',
     adsterra_smartlink_interval: process.env.ADSTERRA_SMARTLINK_INTERVAL || '30',
-    adsterra_default_wide: process.env.ADSTERRA_DEFAULT_WIDE || '',
-    adsterra_default_side: process.env.ADSTERRA_DEFAULT_SIDE || '',
-    adsterra_sticky_bottom: process.env.ADSTERRA_STICKY_BOTTOM || '',
+    adsterra_default_wide: process.env.ADSTERRA_DEFAULT_WIDE || AD_728,
+    adsterra_default_side: process.env.ADSTERRA_DEFAULT_SIDE || AD_300,
+    adsterra_sticky_bottom: process.env.ADSTERRA_STICKY_BOTTOM || AD_320,
+    adsterra_home: AD_NAT,
+    adsterra_home_cat: AD_468,
+    adsterra_home_cat_2: AD_468,
+    adsterra_home_cat_4: AD_468,
+    adsterra_home_bottom: AD_300,
+    adsterra_game_below: AD_NAT,
+    adsterra_game_related: AD_468,
+    adsterra_game_side: AD_300,
+    adsterra_game_side_bottom: `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><div>${AD_160_600}</div><div>${AD_160_300}</div></div>`,
+    adsterra_article: AD_NAT,
+    adsterra_blog_list: AD_NAT,
+    adsterra_page_top: AD_NAT,
+    adsterra_page_bottom: AD_468,
     adsense_enabled: '0',
     adsense_pub_id: '',
     adsense_auto_ads: '0',
