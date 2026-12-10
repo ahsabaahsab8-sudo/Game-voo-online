@@ -1,0 +1,1335 @@
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const querystring = require('querystring');
+
+const ROOT = process.cwd();
+const TMP_STATE = '/tmp/gamevoo_state.json';
+const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
+const APP_VERSION = '1.2.1';
+
+function e(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function slugify(s) {
+  const out = String(s || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return out || 'item';
+}
+
+function normUrl(u) {
+  return String(u || '').trim().replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+}
+
+function urlHash(u) {
+  return crypto.createHash('md5').update(normUrl(u)).digest('hex');
+}
+
+function cleanText(s, maxLen = 2000) {
+  let t = String(s || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+  if (t.length > maxLen) t = t.slice(0, maxLen).trim() + '…';
+  return t;
+}
+
+function excerpt(s, n = 150) {
+  const t = String(s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  return t.length > n ? t.slice(0, n).trim() + '…' : t;
+}
+
+function fmtNum(n) {
+  const v = Number(n || 0);
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
+  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`;
+  return String(v);
+}
+
+function fmtDate(d) {
+  const dt = new Date(d);
+  if (Number.isNaN(dt.getTime())) return String(d || '').slice(0, 10);
+  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function assetUrl(p) {
+  const s = String(p || '');
+  if (/^(https?:)?\/\//i.test(s)) return s;
+  return '/' + s.replace(/^\/+/, '');
+}
+
+let RAW_CATALOG_CACHE = null;
+function loadCatalog() {
+  if (RAW_CATALOG_CACHE) return RAW_CATALOG_CACHE;
+  const raw = fs.readFileSync(path.join(ROOT, 'data', 'catalog.json'), 'utf8');
+  RAW_CATALOG_CACHE = JSON.parse(raw);
+  return RAW_CATALOG_CACHE;
+}
+
+function parseSeedContent() {
+  const sc = fs.readFileSync(path.join(ROOT, 'includes', 'seed_content.php'), 'utf8');
+  const pages = [];
+  const pagePat = /\$pages\['([^']+)'\]\s*=\s*\['([^']+)',\s*<<<'HTML'\r?\n([\s\S]*?)\r?\nHTML,\s*1\];/g;
+  let m;
+  while ((m = pagePat.exec(sc)) !== null) {
+    pages.push({ slug: m[1], title: m[2], content: m[3], footer: 1, sort: pages.length + 1, is_system: 1 });
+  }
+  const posts = [];
+  const postPat = /\$posts\[\]\s*=\s*\[\s*'title'\s*=>\s*'((?:\\'|[^'])*)',\s*'excerpt'\s*=>\s*'((?:\\'|[^'])*)',\s*'image'\s*=>\s*'((?:\\'|[^'])*)',\s*'content'\s*=>\s*<<<'HTML'\r?\n([\s\S]*?)\r?\nHTML,\s*\];/g;
+  while ((m = postPat.exec(sc)) !== null) {
+    posts.push({
+      title: m[1].replace(/\\'/g, "'"),
+      excerpt: m[2].replace(/\\'/g, "'"),
+      image: m[3].replace(/\\'/g, "'"),
+      content: m[4],
+    });
+  }
+  return { pages, posts };
+}
+
+function uniqueSlug(list, base, exceptId = 0) {
+  const b = slugify(base);
+  let s = b;
+  let i = 2;
+  const exists = (cand) => list.some((x) => x.slug === cand && Number(x.id) !== Number(exceptId));
+  while (exists(s)) {
+    s = `${b}-${i++}`;
+  }
+  return s;
+}
+
+function buildInitialState() {
+  const settings = {
+    site_name: 'Gamevoo Online',
+    tagline: 'Play free online games instantly & read gaming insights',
+    contact_email: 'contact@example.com',
+    accent: '#2563eb',
+    accent2: '#0ea5e9',
+    default_theme: 'light',
+    theme_toggle: '1',
+    meta_title: 'Gamevoo Online - Free Online Games & Editorial Guides',
+    meta_description: 'Play hundreds of free HTML5 games instantly in your browser and explore gaming guides, strategy tips, and digital insights.',
+    meta_keywords: 'free online games, browser games, html5 games, puzzle games, arcade games, gaming guides',
+    footer_text: '',
+    home_about: '<h2>Welcome to {site_name}</h2><p>{site_name} is a fast, lightweight web portal where you can jump straight into curated HTML5 games right in your browser—no downloads, no sign-ups, and smooth performance across desktop, tablet, and mobile.</p><p>Explore categories, discover new releases, and read our editorial blog packed with gaming guides, brain-training tips, and browser optimization advice.</p>',
+    per_page: '24',
+    blog_per_page: '10',
+    home_posts: '6',
+    gm_publisher: '',
+    gp_sid: '',
+    logo: '',
+    favicon: '',
+    ads_enabled: '0',
+    ad_mode: 'adsterra_first',
+    ad_show_label: '1',
+    no_ads_on_game: '1',
+    adsterra_enabled: '0',
+    adsterra_popunder: '',
+    adsterra_popunder_pos: 'body',
+    adsterra_socialbar: '',
+    adsense_enabled: '0',
+    adsense_pub_id: '',
+    adsense_auto_ads: '0',
+    body_end_code: '',
+  };
+
+  const catalog = loadCatalog();
+  const seeded = catalog.filter((g) => g.s).slice(0, 120);
+  const categories = [];
+  const games = [];
+  const now = Date.now();
+
+  function getOrCreateCat(name) {
+    const clean = String(name || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Arcade';
+    let found = categories.find((c) => c.name === clean);
+    if (found) return found;
+    found = {
+      id: categories.length + 1,
+      name: clean,
+      slug: uniqueSlug(categories, clean),
+      description: '',
+    };
+    categories.push(found);
+    return found;
+  }
+
+  seeded.forEach((g, idx) => {
+    const title = cleanText(g.t, 120);
+    const u = String(g.u || '').trim();
+    const thumb = String(g.i || '').trim();
+    if (!title || !u || !thumb) return;
+    const h = urlHash(u);
+    if (games.some((x) => x.url_hash === h)) return;
+    const cat = getOrCreateCat(g.c || 'Arcade');
+    games.push({
+      id: games.length + 1,
+      title,
+      slug: uniqueSlug(games, title),
+      description: cleanText(g.d || '', 4000),
+      thumb,
+      banner: '',
+      url: u,
+      url_hash: h,
+      category_id: cat.id,
+      plays: ((idx * 137 + 42) % 980) + 25,
+      featured: idx < 8 ? 1 : 0,
+      status: 1,
+      created_at: new Date(now - ((idx % 14) * 86400 + idx * 1020) * 1000).toISOString(),
+    });
+  });
+
+  const { pages: rawPages, posts: rawPosts } = parseSeedContent();
+  const pages = rawPages.map((p, i) => ({ id: i + 1, ...p }));
+  const posts = [];
+  rawPosts.forEach((p, idx) => {
+    posts.push({
+      id: idx + 1,
+      title: p.title,
+      slug: uniqueSlug(posts, p.title),
+      excerpt: p.excerpt,
+      content: p.content,
+      image: p.image,
+      status: 1,
+      created_at: new Date(now - (idx + 1) * 2 * 86400 * 1000).toISOString(),
+    });
+  });
+
+  let headTxt = '';
+  let adsTxt = '';
+  try { headTxt = fs.readFileSync(path.join(ROOT, 'head.txt'), 'utf8'); } catch (_) {}
+  try { adsTxt = fs.readFileSync(path.join(ROOT, 'ads.txt'), 'utf8'); } catch (_) {}
+
+  return {
+    settings,
+    categories,
+    games,
+    posts,
+    pages,
+    messages: [],
+    fetched: [],
+    headTxt,
+    adsTxt,
+    nextIds: {
+      cat: categories.length + 1,
+      game: games.length + 1,
+      post: posts.length + 1,
+      page: pages.length + 1,
+      msg: 1,
+    },
+  };
+}
+
+let MEM_STATE = null;
+function getState() {
+  if (MEM_STATE) return MEM_STATE;
+  try {
+    if (fs.existsSync(TMP_STATE)) {
+      MEM_STATE = JSON.parse(fs.readFileSync(TMP_STATE, 'utf8'));
+      return MEM_STATE;
+    }
+  } catch (_) {}
+  MEM_STATE = buildInitialState();
+  saveState(MEM_STATE);
+  return MEM_STATE;
+}
+
+function saveState(st) {
+  MEM_STATE = st;
+  try {
+    fs.writeFileSync(TMP_STATE, JSON.stringify(st));
+  } catch (_) {}
+}
+
+function getSet(st, k, d = '') {
+  const v = st.settings[k];
+  return v !== undefined && v !== '' ? String(v) : String(d);
+}
+
+function fillTokens(htmlStr, st, baseUrl) {
+  return String(htmlStr || '')
+    .replace(/\{site_name\}/g, e(getSet(st, 'site_name', 'Gamevoo Online')))
+    .replace(/\{site_url\}/g, e(baseUrl))
+    .replace(/\{email\}/g, e(getSet(st, 'contact_email', 'contact@example.com')))
+    .replace(/\{year\}/g, String(new Date().getFullYear()));
+}
+
+function frameSrc(g, st) {
+  let u = g.url;
+  const pub = getSet(st, 'gm_publisher').trim();
+  if (pub && /gamemonetize\.com/i.test(u) && !/publisherid=/i.test(u)) {
+    u += (u.includes('?') ? '&' : '?') + 'publisherid=' + encodeURIComponent(pub);
+  }
+  const sid = getSet(st, 'gp_sid').trim();
+  if (sid && /gamepix\.com/i.test(u)) {
+    if (/[?&]sid=/.test(u)) {
+      u = u.replace(/([?&]sid=)[^&]*/i, '$1' + encodeURIComponent(sid));
+    } else {
+      u += (u.includes('?') ? '&' : '?') + 'sid=' + encodeURIComponent(sid);
+    }
+  }
+  return u;
+}
+
+function gameCard(g) {
+  return (
+    `<a class="card" href="/game/${e(g.slug)}">` +
+    `<span class="card-img"><img loading="lazy" decoding="async" width="512" height="384" src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}"></span>` +
+    `<span class="card-title">${e(g.title)}</span></a>`
+  );
+}
+
+function gameGrid(games, cls = '') {
+  return `<div class="grid ${cls}">${games.map(gameCard).join('')}</div>`;
+}
+
+function pagination(page, pages, base) {
+  if (pages <= 1) return '';
+  const sep = base.includes('?') ? '&' : '?';
+  const purl = (n) => (n <= 1 ? base : `${base}${sep}page=${n}`);
+  const out = ['<nav class="pager" aria-label="Pagination">'];
+  if (page > 1) out.push(`<a href="${e(purl(page - 1))}" rel="prev">&laquo; Prev</a>`);
+  const frm = Math.max(1, page - 2);
+  const to = Math.min(pages, page + 2);
+  if (frm > 1) out.push(`<a href="${e(purl(1))}">1</a>${frm > 2 ? '<span>…</span>' : ''}`);
+  for (let i = frm; i <= to; i++) {
+    out.push(i === page ? `<b>${i}</b>` : `<a href="${e(purl(i))}">${i}</a>`);
+  }
+  if (to < pages) out.push(`${to < pages - 1 ? '<span>…</span>' : ''}<a href="${e(purl(pages))}">${pages}</a>`);
+  if (page < pages) out.push(`<a href="${e(purl(page + 1))}" rel="next">Next &raquo;</a>`);
+  out.push('</nav>');
+  return out.join('');
+}
+
+function renderAd(st, slot, isGame = false) {
+  if (getSet(st, 'ads_enabled', '0') !== '1') return '';
+  if (isGame && getSet(st, 'no_ads_on_game', '1') === '1') return '';
+  const mode = getSet(st, 'ad_mode', 'adsterra_first');
+  const asOn = getSet(st, 'adsterra_enabled', '0') === '1' && mode !== 'adsense_only';
+  const gaOn = getSet(st, 'adsense_enabled', '0') === '1' && mode !== 'adsterra_only';
+  const asCode = asOn ? getSet(st, `adsterra_${slot}`).trim() : '';
+  const gaCode = gaOn ? getSet(st, `adsense_${slot}`).trim() : '';
+  const custom = getSet(st, `ad_${slot}`).trim();
+  const parts = [];
+  if (mode === 'adsterra_only') { if (asCode) parts.push(asCode); }
+  else if (mode === 'adsense_only') { if (gaCode) parts.push(gaCode); }
+  else if (mode === 'both_adsterra_first') { if (asCode) parts.push(asCode); if (gaCode) parts.push(gaCode); }
+  else if (mode === 'both_adsense_first') { if (gaCode) parts.push(gaCode); if (asCode) parts.push(asCode); }
+  else if (mode === 'adsense_first') { if (gaCode) parts.push(gaCode); else if (asCode) parts.push(asCode); }
+  else { if (asCode) parts.push(asCode); else if (gaCode) parts.push(gaCode); }
+  if (custom) parts.push(custom);
+  const c = parts.join('\n').trim();
+  if (!c) return '';
+  const lbl = getSet(st, 'ad_show_label', '1') === '1' ? '<span class="ad-label">Advertisement</span>' : '';
+  return `<div class="ad ad-${e(slot)}">${lbl}${c}</div>`;
+}
+
+function navCategories(st) {
+  return st.categories
+    .map((c) => ({
+      ...c,
+      n: st.games.filter((g) => g.status === 1 && g.category_id === c.id).length,
+    }))
+    .filter((c) => c.n > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame = false) {
+  const site = getSet(st, 'site_name', 'Gamevoo Online');
+  const accent = getSet(st, 'accent', '#2563eb');
+  const accent2 = getSet(st, 'accent2', '#0ea5e9');
+  const defTheme = getSet(st, 'default_theme', 'light') === 'dark' ? 'dark' : 'light';
+  const showToggle = getSet(st, 'theme_toggle', '1') !== '0';
+  const logo = getSet(st, 'logo');
+  const fav = getSet(st, 'favicon') || 'assets/img/favicon.svg';
+  const cats = navCategories(st);
+  const fpages = st.pages.filter((p) => p.footer).sort((a, b) => (a.sort - b.sort) || (a.id - b.id));
+  const t = title || getSet(st, 'meta_title', site);
+
+  const topCats = cats.slice(0, 7);
+  const moreCats = cats.slice(7);
+  const navCats = topCats.map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)}</a>`).join('');
+  const moreHtml = moreCats.length
+    ? `<details class="more"><summary>More &#9662;</summary><div class="more-list">${moreCats.map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)}</a>`).join('')}</div></details>`
+    : '';
+  const footCats = cats.slice(0, 8).map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)}</a>`).join('');
+  const footPages = fpages.map((p) => `<a href="/${e(p.slug)}">${e(p.title)}</a>`).join('');
+
+  const brandHtml = logo
+    ? `<img src="${e(assetUrl(logo))}" alt="${e(site)}" class="logo-img">`
+    : `<img src="${e(assetUrl(fav))}" alt="" width="34" height="34" class="brand-icon"><span class="brand-text">${e(site)}</span>`;
+  const footBrand = logo
+    ? `<img src="${e(assetUrl(logo))}" alt="${e(site)}" class="logo-img">`
+    : `<span class="brand-foot-wrap"><img src="${e(assetUrl(fav))}" alt="" width="28" height="28" class="brand-icon"><b>${e(site)}</b></span>`;
+  const toggleScript = showToggle
+    ? `<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>`
+    : '';
+  const toggleBtn = showToggle
+    ? `<button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light/dark theme">&#9728;</button>`
+    : '';
+  const adHdr = renderAd(st, 'header', isGame);
+  const adFtr = renderAd(st, 'footer', isGame);
+
+  let headExtra = st.headTxt || '';
+  let bodyEnd = '';
+  if (getSet(st, 'ads_enabled', '0') === '1' && !(isGame && getSet(st, 'no_ads_on_game', '1') === '1')) {
+    if (getSet(st, 'adsterra_enabled', '0') === '1' && getSet(st, 'ad_mode', 'adsterra_first') !== 'adsense_only') {
+      if (getSet(st, 'adsterra_popunder_pos', 'body') === 'head') headExtra += '\n' + getSet(st, 'adsterra_popunder');
+      else bodyEnd += getSet(st, 'adsterra_popunder') + '\n';
+      bodyEnd += getSet(st, 'adsterra_socialbar') + '\n';
+    }
+    bodyEnd += getSet(st, 'body_end_code');
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en" data-theme="${e(defTheme)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${e(t)}</title>
+<meta name="description" content="${e(getSet(st, 'meta_description'))}">
+<link rel="icon" href="${e(assetUrl(fav))}">
+${toggleScript}
+<style>:root{--accent:${e(accent)};--accent2:${e(accent2)}}</style>
+<link rel="stylesheet" href="/assets/css/style.css?v=${APP_VERSION}">
+${headExtra}
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="${e(site)}">${brandHtml}</a>
+    <form class="search" action="/search" method="get" role="search">
+      <input type="search" name="q" value="${e(query)}" placeholder="Search games..." aria-label="Search games" autocomplete="off" maxlength="60">
+      <button type="submit" aria-label="Search">&#128269;</button>
+    </form>
+    ${toggleBtn}
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  </div>
+  <nav class="main-nav" id="mainNav">
+    <div class="wrap nav-in">
+      <a href="/">Home</a>
+      <a href="/games">All Games</a>
+      ${navCats}
+      ${moreHtml}
+      <a href="/blog">Blog</a>
+    </div>
+  </nav>
+</header>
+${adHdr ? `<div class="wrap">${adHdr}</div>` : ''}
+<main class="wrap main">${content}</main>
+${adFtr ? `<div class="wrap">${adFtr}</div>` : ''}
+<footer class="site-footer">
+  <div class="wrap foot-grid">
+    <div>
+      <div class="brand-foot">${footBrand}</div>
+      <p class="muted">${e(getSet(st, 'tagline'))}</p>
+    </div>
+    <div><h4>Categories</h4>${footCats}</div>
+    <div><h4>Explore</h4><a href="/games">All Games</a><a href="/blog">Blog</a><a href="/sitemap.xml">Sitemap</a></div>
+    <div><h4>Information</h4>${footPages}</div>
+  </div>
+  <div class="wrap copy">&copy; ${new Date().getFullYear()} ${e(site)}. All rights reserved. Game titles and images belong to their respective owners.</div>
+</footer>
+<script src="/assets/js/app.js?v=${APP_VERSION}" defer></script>
+${bodyEnd}
+</body>
+</html>`;
+}
+
+function renderHome(st, baseUrl) {
+  const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '24'), 10) || 24));
+  const homePosts = Math.max(0, Math.min(20, parseInt(getSet(st, 'home_posts', '6'), 10) || 6));
+  const pubGames = st.games
+    .filter((g) => g.status === 1)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+  let featured = pubGames.filter((g) => g.featured === 1).slice(0, 5);
+  if (featured.length < 5) featured = pubGames.slice(0, 5);
+  const fids = new Set(featured.map((g) => g.id));
+  const latestShow = pubGames.filter((g) => !fids.has(g.id)).slice(0, perPage);
+  const popular = [...pubGames].sort((a, b) => b.plays - a.plays || b.id - a.id).slice(0, 12);
+  const cats = navCategories(st);
+  const byCount = [...cats].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+
+  const heroCards = featured
+    .map((g, i) => {
+      const big = i === 0 ? ' big' : '';
+      const fp = i === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
+      const badge = i === 0 ? '<small>&#9733; Featured</small>' : '';
+      const playNow = i === 0 ? '<em>Play now &rarr;</em>' : '';
+      return `<a class="hero-card${big}" href="/game/${e(g.slug)}"><img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" ${fp}><span class="hero-shade"></span><span class="hero-info">${badge}<b>${e(g.title)}</b>${playNow}</span></a>`;
+    })
+    .join('');
+
+  const chips = cats.map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)} <small>${c.n}</small></a>`).join('');
+  const catSections = byCount
+    .slice(0, 4)
+    .map((c) => {
+      const gs = pubGames.filter((g) => g.category_id === c.id).slice(0, 6);
+      return `<section><div class="sec-head"><h2>${e(c.name)} Games</h2><a href="/category/${e(c.slug)}">See all &rarr;</a></div>${gameGrid(gs, 'grid-sm')}</section>`;
+    })
+    .join('');
+
+  const pubPosts = st.posts.filter((p) => p.status === 1).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  let postsHtml = '';
+  if (homePosts > 0 && pubPosts.length) {
+    const cards = pubPosts
+      .slice(0, homePosts)
+      .map(
+        (p) =>
+          `<a class="post-card" href="/blog/${e(p.slug)}">` +
+          (p.image ? `<img loading="lazy" src="${e(assetUrl(p.image))}" alt="${e(p.title)}">` : '') +
+          `<span class="pc-body"><small>${e(fmtDate(p.created_at))}</small><b>${e(p.title)}</b><span>${e(excerpt(p.excerpt || p.content, 110))}</span></span></a>`
+      )
+      .join('');
+    postsHtml = `<section><div class="sec-head"><h2>&#128214; From the Blog</h2><a href="/blog">All articles &rarr;</a></div><div class="posts">${cards}</div></section>`;
+  }
+
+  const body = `
+<section class="hero">${heroCards}</section>
+<div class="chips" aria-label="Categories">${chips}</div>
+${renderAd(st, 'home', false)}
+<section>
+  <div class="sec-head"><h2>&#128293; New &amp; Trending Games</h2><a href="/games">View all ${pubGames.length} games &rarr;</a></div>
+  ${gameGrid(latestShow)}
+</section>
+<section>
+  <div class="sec-head"><h2>&#127942; Most Played</h2></div>
+  ${gameGrid(popular, 'grid-sm')}
+</section>
+${catSections}
+${postsHtml}
+<section class="about-box prose">${fillTokens(getSet(st, 'home_about'), st, baseUrl)}</section>`;
+  return renderLayout(st, body, '', '', baseUrl, false);
+}
+
+function signToken(ts) {
+  return crypto.createHmac('sha256', ADMIN_SECRET_SHA256).update(String(ts)).digest('hex');
+}
+
+function makeCookieToken() {
+  const ts = String(Date.now());
+  return `${ts}.${signToken(ts)}`;
+}
+
+function verifyCookieToken(rawCookie) {
+  const m = String(rawCookie || '').match(/(?:^|;\s*)gvo_gate=([^;]+)/);
+  if (!m) return false;
+  const parts = m[1].split('.');
+  if (parts.length !== 2) return false;
+  const expected = signToken(parts[0]);
+  try {
+    return crypto.timingSafeEqual(Buffer.from(parts[1]), Buffer.from(expected));
+  } catch (_) {
+    return false;
+  }
+}
+
+function renderGate(st, err = '') {
+  const site = getSet(st, 'site_name', 'Gamevoo Online');
+  const fav = getSet(st, 'favicon') || 'assets/img/favicon.svg';
+  const acc = getSet(st, 'accent', '#2563eb');
+  const acc2 = getSet(st, 'accent2', '#0ea5e9');
+  const errHtml = err ? `<div class="flash err">${e(err)}</div>` : '';
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Restricted Access - ${e(site)}</title>
+<link rel="icon" href="${e(assetUrl(fav))}"><style>:root{--a:${e(acc)};--a2:${e(acc2)}}</style>
+<link rel="stylesheet" href="/assets/css/admin.css?v=${APP_VERSION}"></head><body class="login-body">
+<form method="post" action="/adminpannel/" class="login-box">
+  <img src="${e(assetUrl(fav))}" width="56" height="56" style="object-fit:contain;margin:0 auto;border-radius:12px" alt="">
+  <h1>Restricted Access</h1><p class="muted">Enter secret password to continue</p>
+  ${errHtml}
+  <input type="hidden" name="gate_form" value="1">
+  <label>Secret password<input type="password" name="secret_pass" autofocus required autocomplete="off"></label>
+  <button class="btn" type="submit">Unlock</button>
+  <p class="small"><a href="/">&larr; Back to site</a></p>
+</form></body></html>`;
+}
+
+function renderAdmin(st, sub, qs, baseUrl, flashMsg = null) {
+  const catalog = loadCatalog();
+  const hashes = new Set(st.games.map((g) => g.url_hash));
+  const poolCount = catalog.filter((g) => !hashes.has(urlHash(g.u))).length;
+  const catMap = Object.fromEntries(st.categories.map((c) => [c.id, c]));
+  const unread = st.messages.filter((m) => !m.is_read).length;
+
+  const nav = [
+    ['dashboard', 'Dashboard', '📊'],
+    ['games', 'Games', '🎮'],
+    ['fetch', 'Fetch Games', '⬇️'],
+    ['categories', 'Categories', '🗂️'],
+    ['posts', 'Blog Articles', '📝'],
+    ['pages', 'Pages', '📄'],
+    ['messages', 'Messages', '✉️'],
+    ['code', 'Ads (Adsterra & AdSense)', '💰'],
+    ['settings', 'Settings', '⚙️'],
+    ['tools', 'Tools & Sitemap', '🧰'],
+  ];
+  const activeMap = { game_edit: 'games', post_edit: 'posts', page_edit: 'pages' };
+  const active = activeMap[sub] || sub;
+  const navHtml = nav
+    .map(
+      ([k, lbl, ico]) =>
+        `<a class="${active === k ? 'on' : ''}" href="/adminpannel/?p=${k}"><span>${ico}</span> ${lbl}${k === 'messages' && unread ? ` <b class="pill">${unread}</b>` : ''}</a>`
+    )
+    .join('');
+
+  let body = '';
+  if (sub === 'games') {
+    const qStr = String(qs.q || '').trim().toLowerCase();
+    const catF = parseInt(qs.cat || '0', 10) || 0;
+    const stF = String(qs.st || '');
+    const filtered = st.games
+      .filter((g) => {
+        if (qStr && !g.title.toLowerCase().includes(qStr)) return false;
+        if (catF && g.category_id !== catF) return false;
+        if ((stF === '0' || stF === '1') && String(g.status) !== stF) return false;
+        return true;
+      })
+      .sort((a, b) => b.id - a.id);
+    const perP = 30;
+    const pages = Math.max(1, Math.ceil(filtered.length / perP));
+    const pg = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
+    const items = filtered.slice((pg - 1) * perP, pg * perP);
+    const catOpts = st.categories
+      .map((c) => `<option value="${c.id}" ${catF === c.id ? 'selected' : ''}>${e(c.name)}</option>`)
+      .join('');
+    const moveOpts = st.categories.map((c) => `<option value="${c.id}">${e(c.name)}</option>`).join('');
+    const rowsHtml = items.length
+      ? items
+          .map(
+            (g) =>
+              `<tr><td><input type="checkbox" name="ids[]" value="${g.id}"></td>` +
+              `<td width="56"><img class="th" loading="lazy" src="${e(assetUrl(g.thumb))}" alt=""></td>` +
+              `<td><a href="/adminpannel/?p=game_edit&id=${g.id}"><b>${e(g.title)}</b></a>${g.featured ? ' <span class="badge b-star">★ featured</span>' : ''}</td>` +
+              `<td>${e((catMap[g.category_id] || {}).name || 'Arcade')}</td><td>${g.plays.toLocaleString()}</td>` +
+              `<td><span class="badge ${g.status ? 'b-ok' : 'b-off'}">${g.status ? 'Published' : 'Hidden'}</span></td>` +
+              `<td class="muted small">${e(fmtDate(g.created_at))}</td>` +
+              `<td class="r"><a href="/adminpannel/?p=game_edit&id=${g.id}">Edit</a> · <a href="/game/${e(g.slug)}" target="_blank">View</a></td></tr>`
+          )
+          .join('')
+      : '<tr><td colspan="8" class="muted">No games found.</td></tr>';
+    body = `
+<div class="bar-row"><form class="filters" method="get"><input type="hidden" name="p" value="games">
+  <input name="q" value="${e(qs.q || '')}" placeholder="Search title...">
+  <select name="cat"><option value="0">All categories</option>${catOpts}</select>
+  <select name="st"><option value="">Any status</option><option value="1" ${stF === '1' ? 'selected' : ''}>Published</option><option value="0" ${stF === '0' ? 'selected' : ''}>Hidden</option></select>
+  <button class="btn btn-sm">Filter</button></form>
+  <a class="btn" href="/adminpannel/?p=game_edit">+ Add game</a></div>
+<p class="muted">${filtered.length.toLocaleString()} game(s)</p>
+<form method="post" action="/adminpannel/?p=games">
+<div class="bulk"><select name="bulk"><option value="">Bulk action...</option><option value="publish">Publish</option><option value="unpublish">Unpublish</option><option value="feature">Mark featured</option><option value="unfeature">Remove featured</option><option value="move">Move to category</option><option value="delete">Delete</option></select>
+  <select name="move_cat"><option value="0">(category for "Move")</option>${moveOpts}</select>
+  <button class="btn btn-sm" data-confirm-if="delete">Apply</button></div>
+<table class="tbl full"><thead><tr><th width="30"><input type="checkbox" data-all></th><th></th><th>Title</th><th>Category</th><th>Plays</th><th>Status</th><th>Added</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table></form>
+${pagination(pg, pages, '/adminpannel/?p=games')}`;
+  } else if (sub === 'game_edit') {
+    const gid = parseInt(qs.id || '0', 10) || 0;
+    const g = (gid && st.games.find((x) => x.id === gid)) || {
+      title: '', slug: '', description: '', thumb: '', banner: '', url: '', category_id: 0, featured: 0, status: 1,
+    };
+    const catOpts = st.categories
+      .map((c) => `<option value="${c.id}" ${g.category_id === c.id ? 'selected' : ''}>${e(c.name)}</option>`)
+      .join('');
+    const delBtn = gid
+      ? `<a class="btn btn-sm btn-ghost" target="_blank" href="/game/${e(g.slug)}">View</a> <button class="btn btn-sm btn-danger" name="delete" value="1" data-confirm="Delete this game permanently?">Delete</button>`
+      : '';
+    body = `
+<form method="post" action="/adminpannel/?p=game_edit${gid ? `&id=${gid}` : ''}" class="panel form">
+  <div class="cols"><label>Game name<input name="title" value="${e(g.title)}" required maxlength="120"></label>
+  <label>URL slug <small>(empty = auto)</small><input name="slug" value="${e(g.slug)}" placeholder="auto"></label></div>
+  <label>Game URL <small>(embed / iframe link)</small><input name="url" value="${e(g.url)}" placeholder="https://..." required></label>
+  <label>Description<textarea name="description" rows="6">${e(g.description)}</textarea></label>
+  <label>Thumbnail image URL<input name="thumb" value="${e(g.thumb)}" placeholder="https://..." required></label>
+  <label>Banner image URL <small>(optional)</small><input name="banner" value="${e(g.banner)}"></label>
+  <div class="cols"><label>Category<select name="category_id"><option value="0">- choose -</option>${catOpts}</select></label>
+  <label>...or create a new category<input name="new_category" placeholder="e.g. Memory"></label></div>
+  <div class="checks"><label><input type="checkbox" name="status" ${g.status ? 'checked' : ''}> Published</label>
+  <label><input type="checkbox" name="featured" ${g.featured ? 'checked' : ''}> Featured on home page</label></div>
+  ${g.thumb ? `<img class="th-big" src="${e(assetUrl(g.thumb))}" alt="">` : ''}
+  <div class="actions"><button class="btn">Save game</button><a class="btn btn-sm btn-ghost" href="/adminpannel/?p=games">Cancel</a> ${delBtn}</div>
+</form>`;
+  } else if (sub === 'fetch') {
+    const catOpts = st.categories.map((c) => `<option>${e(c.name)}</option>`).join('');
+    const fetchedHtml = st.fetched.length
+      ? `<form method="post" action="/adminpannel/?p=fetch" class="panel"><input type="hidden" name="do" value="install">
+  <div class="bar-row"><h3 style="margin:0">2. Select &amp; install (<span id="selCount">${st.fetched.length}</span> of ${st.fetched.length} selected)</h3>
+    <div><label class="chk"><input type="checkbox" data-all="pick" checked> Select all</label> <button class="btn">✅ Install &amp; Publish selected</button> <button class="btn btn-sm btn-ghost" name="do" value="clear" formnovalidate>Clear</button></div></div>
+  <div class="fetch-grid">${st.fetched.map((g, i) => `<label class="fcard"><input type="checkbox" name="pick[]" value="${i}" checked><img loading="lazy" src="${e(g.i)}" alt=""><b>${e(g.t)}</b><small>${e(g.c)}</small></label>`).join('')}</div>
+</form>`
+      : '';
+    body = `
+<form method="post" action="/adminpannel/?p=fetch" class="panel form"><input type="hidden" name="do" value="fetch">
+  <h3>1. Fetch games</h3>
+  <div class="cols3">
+    <label>Source<select name="source"><option value="catalog">Built-in catalog (offline, always works)</option></select></label>
+    <label>How many<select name="count"><option>20</option><option>30</option><option selected>50</option><option>100</option></select></label>
+    <label>Category <small>(optional)</small><select name="category"><option value="">Any (random mix)</option>${catOpts}</select></label>
+  </div>
+  <p class="muted small">Built-in catalog: <b>${poolCount.toLocaleString()}</b> games not yet installed.</p>
+  <div class="actions"><button class="btn">⬇️ Fetch Games</button></div>
+</form>${fetchedHtml}`;
+  } else if (sub === 'categories') {
+    const crows = st.categories
+      .map((c) => {
+        const cnt = st.games.filter((g) => g.category_id === c.id).length;
+        return `<form method="post" action="/adminpannel/?p=categories" class="crow"><input type="hidden" name="id" value="${c.id}"><input name="name" value="${e(c.name)}"><input name="slug" value="${e(c.slug)}"><input name="description" value="${e(c.description || '')}"><a href="/adminpannel/?p=games&cat=${c.id}">${cnt}</a><span class="nowrap"><button class="btn btn-sm" name="act" value="save">Save</button> <button class="btn btn-sm btn-danger" name="act" value="delete" data-confirm="Delete this category?" ${cnt ? 'disabled' : ''}>Delete</button></span></form>`;
+      })
+      .join('');
+    body = `
+<form method="post" action="/adminpannel/?p=categories" class="panel form inline-add"><input type="hidden" name="act" value="add"><h3>Add category</h3>
+  <div class="cols"><label>Name<input name="name" required maxlength="60"></label><label>Description <small>(optional)</small><input name="description"></label></div><div class="actions"><button class="btn">Add category</button></div></form>
+<div class="panel"><div class="crow chead"><span>Name</span><span>Slug</span><span>Description</span><span>Games</span><span></span></div>${crows}</div>`;
+  } else if (sub === 'posts') {
+    const rowsHtml = st.posts
+      .map(
+        (p) =>
+          `<tr><td width="64">${p.image ? `<img class="th" src="${e(assetUrl(p.image))}" alt="">` : ''}</td>` +
+          `<td><a href="/adminpannel/?p=post_edit&id=${p.id}"><b>${e(p.title)}</b></a></td><td class="muted small">/blog/${e(p.slug)}</td>` +
+          `<td><span class="badge ${p.status ? 'b-ok' : 'b-off'}">${p.status ? 'Published' : 'Draft'}</span></td><td class="muted small">${e(fmtDate(p.created_at))}</td>` +
+          `<td class="r nowrap"><a href="/adminpannel/?p=post_edit&id=${p.id}">Edit</a> · <a href="/blog/${e(p.slug)}" target="_blank">View</a> ` +
+          `<form method="post" action="/adminpannel/?p=posts" style="display:inline"><input type="hidden" name="act" value="delete"><input type="hidden" name="id" value="${p.id}"> · <button class="link-danger" data-confirm="Delete this article?">Delete</button></form></td></tr>`
+      )
+      .join('');
+    body = `<div class="bar-row"><p class="muted"><b>${st.posts.length}</b> article(s).</p><a class="btn" href="/adminpannel/?p=post_edit">+ New article</a></div><table class="tbl full"><thead><tr><th></th><th>Title</th><th>URL</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+  } else if (sub === 'post_edit') {
+    const pid = parseInt(qs.id || '0', 10) || 0;
+    const p = (pid && st.posts.find((x) => x.id === pid)) || { title: '', slug: '', excerpt: '', content: '', image: 'assets/img/post-1.svg', status: 1 };
+    body = `
+<form method="post" action="/adminpannel/?p=post_edit${pid ? `&id=${pid}` : ''}" class="panel form">
+  <div class="cols"><label>Title<input name="title" value="${e(p.title)}" required maxlength="200"></label>
+  <label>URL slug <small>(empty = auto)</small><input name="slug" value="${e(p.slug)}" placeholder="auto"></label></div>
+  <label>Short summary<textarea name="excerpt" rows="2" maxlength="400">${e(p.excerpt)}</textarea></label>
+  <label>Featured image URL<input name="image" value="${e(p.image)}"></label>
+  <label>Article content (HTML)<textarea id="content" name="content" rows="14" class="mono">${e(p.content)}</textarea></label>
+  <div class="checks"><label><input type="checkbox" name="status" ${p.status ? 'checked' : ''}> Published</label></div>
+  <div class="actions"><button class="btn">Save article</button><a class="btn btn-sm btn-ghost" href="/adminpannel/?p=posts">Cancel</a></div>
+</form>`;
+  } else if (sub === 'pages') {
+    const rowsHtml = st.pages
+      .map(
+        (p) =>
+          `<tr><td><a href="/adminpannel/?p=page_edit&id=${p.id}"><b>${e(p.title)}</b></a></td><td class="muted small">/${e(p.slug)}</td><td>${p.footer ? 'Yes' : 'No'}</td>` +
+          `<td class="r nowrap"><a href="/adminpannel/?p=page_edit&id=${p.id}">Edit</a> · <a href="/${e(p.slug)}" target="_blank">View</a>` +
+          (!p.is_system ? ` <form method="post" action="/adminpannel/?p=pages" style="display:inline"><input type="hidden" name="act" value="delete"><input type="hidden" name="id" value="${p.id}"> · <button class="link-danger" data-confirm="Delete this page?">Delete</button></form>` : '') +
+          `</td></tr>`
+      )
+      .join('');
+    body = `<div class="bar-row"><p class="muted">Pages linked in footer.</p><a class="btn" href="/adminpannel/?p=page_edit">+ New page</a></div><table class="tbl full"><thead><tr><th>Title</th><th>URL</th><th>In footer</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+  } else if (sub === 'page_edit') {
+    const pid = parseInt(qs.id || '0', 10) || 0;
+    const p = (pid && st.pages.find((x) => x.id === pid)) || { title: '', slug: '', content: '', footer: 1, sort: 10, is_system: 0 };
+    body = `
+<form method="post" action="/adminpannel/?p=page_edit${pid ? `&id=${pid}` : ''}" class="panel form">
+  <div class="cols"><label>Page title<input name="title" value="${e(p.title)}" required></label>
+  <label>URL slug<input name="slug" value="${e(p.slug)}" ${p.is_system ? 'readonly' : ''} placeholder="auto"></label></div>
+  <label>Content (HTML)<textarea id="content" name="content" rows="16" class="mono">${e(p.content)}</textarea></label>
+  <div class="cols"><label>Footer order<input type="number" name="sort" value="${p.sort}"></label>
+  <div class="checks"><label><input type="checkbox" name="footer" ${p.footer ? 'checked' : ''}> Show link in footer</label></div></div>
+  <div class="actions"><button class="btn">Save page</button><a class="btn btn-sm btn-ghost" href="/adminpannel/?p=pages">Cancel</a></div>
+</form>`;
+  } else if (sub === 'messages') {
+    body = st.messages.length
+      ? st.messages
+          .map(
+            (m) =>
+              `<div class="panel msg ${m.is_read ? '' : 'unread'}"><div class="bar-row"><div><b>${e(m.name)}</b> &lt;<a href="mailto:${e(m.email)}">${e(m.email)}</a>&gt; <small class="muted">${e(fmtDate(m.created_at))}</small></div>` +
+              `<form method="post" action="/adminpannel/?p=messages"><input type="hidden" name="id" value="${m.id}">${m.is_read ? '' : '<button class="btn btn-sm" name="act" value="read">Mark read</button> '}<button class="btn btn-sm btn-danger" name="act" value="delete">Delete</button></form></div><p>${e(m.message)}</p></div>`
+          )
+          .join('')
+      : '<p class="muted">No messages yet. Messages sent from the <a href="/contact-us" target="_blank">Contact Us</a> page appear here.</p>';
+  } else if (sub === 'code') {
+    const slots = [
+      ['header', 'Below header (every page)', '728x90 Leaderboard / Responsive'],
+      ['home', 'Home & listing pages', '728x90 / Native Banner / In-Feed'],
+      ['game_below', 'Game page — below player', '728x90 / 468x60 / Responsive'],
+      ['game_side', 'Game page — sidebar', '300x250 / 160x600'],
+      ['article', 'Blog article — top', 'In-Article / Native / 300x250'],
+      ['footer', 'Above footer (every page)', '728x90 / Native Banner'],
+    ];
+    const modes = [
+      ['adsterra_first', '1st Adsterra (fallback to AdSense if slot empty)'],
+      ['both_adsterra_first', 'Both Active (Adsterra 1st, AdSense 2nd)'],
+      ['both_adsense_first', 'Both Active (AdSense 1st, Adsterra 2nd)'],
+      ['adsense_first', '1st AdSense (fallback to Adsterra if slot empty)'],
+      ['adsterra_only', 'Adsterra Only'],
+      ['adsense_only', 'Google AdSense Only'],
+    ];
+    const adsOn = getSet(st, 'ads_enabled', '0') === '1';
+    const noGameAds = getSet(st, 'no_ads_on_game', '1') === '1';
+    const showLbl = getSet(st, 'ad_show_label', '1') === '1';
+    const asOn = getSet(st, 'adsterra_enabled', '0') === '1';
+    const gaOn = getSet(st, 'adsense_enabled', '0') === '1';
+    const modeCur = getSet(st, 'ad_mode', 'adsterra_first');
+    body = `
+<form method="post" action="/adminpannel/?p=code" class="panel form">
+  <h3>Advertisement Control Center</h3>
+  <div class="ad-summary">
+    <label class="chk"><input type="checkbox" name="ads_enabled" ${adsOn ? 'checked' : ''}> <b>Master Switch:</b> Enable advertisements on site</label>
+    <label class="chk"><input type="checkbox" name="no_ads_on_game" ${noGameAds ? 'checked' : ''}> <b>Clean Gameplay:</b> Disable site ads &amp; popunders on game play pages</label>
+    <label class="chk"><input type="checkbox" name="ad_show_label" ${showLbl ? 'checked' : ''}> Show "Advertisement" label above banners</label>
+  </div>
+  <div class="cols">
+    <label>Ad Network Priority &amp; Mode<select name="ad_mode">${modes.map(([k, l]) => `<option value="${k}" ${modeCur === k ? 'selected' : ''}>${e(l)}</option>`).join('')}</select></label>
+    <div class="ad-status-row"><span class="badge ${asOn ? 'b-ok' : 'b-off'}">1st: Adsterra ${asOn ? 'ON' : 'OFF'}</span> <span class="badge ${gaOn ? 'b-ok' : 'b-off'}">2nd: AdSense ${gaOn ? 'ON' : 'OFF'}</span></div>
+  </div>
+  <div class="ad-tabs" role="tablist">
+    <button type="button" class="ad-tab on" data-tab="adsterra">1. Adsterra Ads</button>
+    <button type="button" class="ad-tab" data-tab="adsense">2. Google AdSense</button>
+    <button type="button" class="ad-tab" data-tab="custom">3. Custom Scripts &amp; head.txt</button>
+  </div>
+  <div class="ad-pane on" id="pane-adsterra">
+    <div class="bar-row"><h3 style="margin:0">Adsterra Configuration</h3><label class="chk"><input type="checkbox" name="adsterra_enabled" ${asOn ? 'checked' : ''}> Enable Adsterra</label></div>
+    <div class="cols"><label>Popunder Script<textarea name="adsterra_popunder" rows="2" class="mono">${e(getSet(st, 'adsterra_popunder'))}</textarea></label>
+    <label>Social Bar Script<textarea name="adsterra_socialbar" rows="2" class="mono">${e(getSet(st, 'adsterra_socialbar'))}</textarea></label></div>
+    <div class="cols">${slots.map(([k, l, s]) => `<label>${e(l)} <small>(${e(s)})</small><textarea name="adsterra_${k}" rows="2" class="mono">${e(getSet(st, `adsterra_${k}`))}</textarea></label>`).join('')}</div>
+  </div>
+  <div class="ad-pane" id="pane-adsense">
+    <div class="bar-row"><h3 style="margin:0">Google AdSense Configuration</h3><label class="chk"><input type="checkbox" name="adsense_enabled" ${gaOn ? 'checked' : ''}> Enable AdSense</label></div>
+    <label>AdSense Publisher ID<input name="adsense_pub_id" value="${e(getSet(st, 'adsense_pub_id'))}" placeholder="ca-pub-XXXXXXXXXXXXXXXX"></label>
+    <label>ads.txt<textarea name="ads" rows="3" class="mono">${e(st.adsTxt)}</textarea></label>
+    <div class="cols">${slots.map(([k, l, s]) => `<label>${e(l)} <small>(${e(s)})</small><textarea name="adsense_${k}" rows="2" class="mono">${e(getSet(st, `adsense_${k}`))}</textarea></label>`).join('')}</div>
+  </div>
+  <div class="ad-pane" id="pane-custom">
+    <h3>head.txt</h3><textarea name="head" rows="5" class="mono">${e(st.headTxt)}</textarea>
+    <h3>Footer / Body End Scripts</h3><textarea name="body_end_code" rows="3" class="mono">${e(getSet(st, 'body_end_code'))}</textarea>
+  </div>
+  <div class="actions"><button class="btn">Save all advertisement settings</button></div>
+</form>
+<script>document.querySelectorAll('.ad-tab').forEach(function(t){t.addEventListener('click',function(){document.querySelectorAll('.ad-tab').forEach(function(x){x.classList.remove('on')});document.querySelectorAll('.ad-pane').forEach(function(p){p.classList.remove('on')});t.classList.add('on');var el=document.getElementById('pane-'+t.getAttribute('data-tab'));if(el)el.classList.add('on');})});</script>`;
+  } else if (sub === 'settings') {
+    const acc = getSet(st, 'accent', '#2563eb');
+    const acc2 = getSet(st, 'accent2', '#0ea5e9');
+    const defTh = getSet(st, 'default_theme', 'light');
+    const tog = getSet(st, 'theme_toggle', '1') !== '0';
+    const presets = [
+      ['Sapphire Clean', '#2563eb', '#0ea5e9'],
+      ['Emerald Mint', '#0d9488', '#14b8a6'],
+      ['Indigo Studio', '#4f46e5', '#06b6d4'],
+      ['Warm Amber', '#d97706', '#f59e0b'],
+      ['Rose Editorial', '#e11d48', '#fb7185'],
+    ];
+    body = `
+<form method="post" action="/adminpannel/?p=settings" class="panel form">
+  <h3>General</h3>
+  <div class="cols"><label>Website name<input name="site_name" value="${e(getSet(st, 'site_name'))}" required></label><label>Tagline<input name="tagline" value="${e(getSet(st, 'tagline'))}"></label></div>
+  <label>Contact email<input type="email" name="contact_email" value="${e(getSet(st, 'contact_email'))}"></label>
+  <h3>Logo &amp; Favicon</h3>
+  <div class="cols"><label>Logo URL or path<input name="logo_url" value="${e(getSet(st, 'logo'))}" placeholder="uploads/logo.png or https://..."></label>
+  <label>Favicon URL or path<input name="favicon_url" value="${e(getSet(st, 'favicon'))}" placeholder="assets/img/favicon.svg"></label></div>
+  <h3>Theme &amp; Colors</h3>
+  <div class="presets">${presets.map(([l, p1, p2]) => `<button type="button" class="preset-btn" data-p1="${p1}" data-p2="${p2}"><span class="swatch" style="background:linear-gradient(135deg,${p1},${p2})"></span>${l}</button>`).join('')}</div>
+  <div class="cols"><label>Primary theme color<input type="color" name="accent" id="accentInput" value="${e(acc)}" class="color"></label>
+  <label>Secondary accent color<input type="color" name="accent2" id="accent2Input" value="${e(acc2)}" class="color"></label></div>
+  <div class="cols"><label>Default site mode<select name="default_theme"><option value="light" ${defTh === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${defTh === 'dark' ? 'selected' : ''}>Dark</option></select></label>
+  <div class="checks" style="padding-top:20px"><label><input type="checkbox" name="theme_toggle" ${tog ? 'checked' : ''}> Show Light/Dark toggle button in header</label></div></div>
+  <h3>Layout &amp; Counts</h3>
+  <div class="cols3"><label>Games per page<input type="number" min="8" max="60" name="per_page" value="${e(getSet(st, 'per_page', '24'))}"></label>
+  <label>Blog articles per page<input type="number" min="4" max="30" name="blog_per_page" value="${e(getSet(st, 'blog_per_page', '10'))}"></label>
+  <label>Blog articles on home page<input type="number" min="0" max="20" name="home_posts" value="${e(getSet(st, 'home_posts', '6'))}"></label></div>
+  <h3>SEO</h3>
+  <label>Home page title<input name="meta_title" value="${e(getSet(st, 'meta_title'))}" maxlength="70"></label>
+  <label>Meta description<textarea name="meta_description" rows="2" maxlength="200">${e(getSet(st, 'meta_description'))}</textarea></label>
+  <label>Meta keywords<input name="meta_keywords" value="${e(getSet(st, 'meta_keywords'))}"></label>
+  <label>Home page "About" block (HTML)<textarea name="home_about" rows="5" class="mono">${e(getSet(st, 'home_about'))}</textarea></label>
+  <h3>Game partners</h3>
+  <div class="cols"><label>GameMonetize Publisher ID<input name="gm_publisher" value="${e(getSet(st, 'gm_publisher'))}" placeholder="optional"></label>
+  <label>GamePix SID<input name="gp_sid" value="${e(getSet(st, 'gp_sid'))}" placeholder="optional"></label></div>
+  <div class="actions"><button class="btn">Save settings</button></div>
+</form>
+<script>document.querySelectorAll('.preset-btn').forEach(function(b){b.addEventListener('click',function(){document.getElementById('accentInput').value=b.getAttribute('data-p1');document.getElementById('accent2Input').value=b.getAttribute('data-p2');})});</script>`;
+  } else if (sub === 'tools') {
+    body = `<div class="panel"><h3>Sitemap &amp; Site Links</h3>
+  <p class="muted">Dynamic sitemap includes ${st.games.filter((g) => g.status === 1).length} games, ${st.categories.length} categories, and ${st.posts.filter((p) => p.status === 1).length} articles.</p>
+  <div class="linkbox"><p><b>Sitemap URL:</b> <a href="/sitemap.xml" target="_blank">${e(baseUrl)}sitemap.xml</a></p>
+  <ul class="linklist"><li><a target="_blank" href="/">${e(baseUrl)}</a></li><li><a target="_blank" href="/games">${e(baseUrl)}games</a></li><li><a target="_blank" href="/blog">${e(baseUrl)}blog</a></li>${st.pages.map((p) => `<li><a target="_blank" href="/${e(p.slug)}">${e(baseUrl)}${e(p.slug)}</a></li>`).join('')}</ul></div></div>`;
+  } else {
+    sub = 'dashboard';
+    const pubCnt = st.games.filter((g) => g.status === 1).length;
+    const hidCnt = st.games.filter((g) => g.status === 0).length;
+    const totalPlays = st.games.reduce((s, g) => s + (g.plays || 0), 0);
+    const stats = [
+      ['Published games', pubCnt, 'games'],
+      ['Hidden games', hidCnt, 'games'],
+      ['Categories', st.categories.length, 'categories'],
+      ['Articles', st.posts.length, 'posts'],
+      ['Total plays', totalPlays, 'games'],
+      ['Unread messages', unread, 'messages'],
+    ];
+    const latest = [...st.games].sort((a, b) => b.id - a.id).slice(0, 8);
+    const top = [...st.games].sort((a, b) => b.plays - a.plays).slice(0, 5);
+    body = `
+<div class="cta"><div><h2>Add more games in one click</h2><p>${poolCount.toLocaleString()} ready-to-install games are waiting in the built-in catalog.</p></div><a class="btn" href="/adminpannel/?p=fetch">⬇️ Fetch Games</a></div>
+<div class="stats">${stats.map(([l, v, lnk]) => `<a class="stat" href="/adminpannel/?p=${lnk}"><b>${v.toLocaleString()}</b><span>${l}</span></a>`).join('')}</div>
+<div class="two">
+  <section class="panel"><h3>Latest games</h3><table class="tbl">${latest.map((g) => `<tr><td width="52"><img class="th" src="${e(assetUrl(g.thumb))}" alt=""></td><td><a href="/adminpannel/?p=game_edit&id=${g.id}">${e(g.title)}</a><br><small class="muted">${e((catMap[g.category_id] || {}).name || '')}</small></td><td><span class="badge ${g.status ? 'b-ok' : 'b-off'}">${g.status ? 'Published' : 'Hidden'}</span></td></tr>`).join('')}</table></section>
+  <section class="panel"><h3>Most played</h3><table class="tbl">${top.map((g) => `<tr><td><a href="/game/${e(g.slug)}" target="_blank">${e(g.title)}</a></td><td class="r">${g.plays.toLocaleString()} plays</td></tr>`).join('')}</table>
+  <h3 style="margin-top:22px">Quick links</h3>
+  <p><a class="btn btn-sm" href="/adminpannel/?p=post_edit">+ New article</a> <a class="btn btn-sm" href="/adminpannel/?p=game_edit">+ Add game</a> <a class="btn btn-sm" href="/adminpannel/?p=code">Ads &amp; AdSense</a> <a class="btn btn-sm" href="/adminpannel/?p=tools">Sitemap</a></p></section>
+</div>`;
+  }
+
+  const site = getSet(st, 'site_name', 'Gamevoo Online');
+  const fav = getSet(st, 'favicon') || 'assets/img/favicon.svg';
+  const acc = getSet(st, 'accent', '#2563eb');
+  const acc2 = getSet(st, 'accent2', '#0ea5e9');
+  const titleLbl = sub === 'fetch' ? 'Fetch Games' : sub === 'code' ? 'Advertisements (Adsterra & AdSense)' : sub.replace('_', ' ');
+  const flashHtml = flashMsg ? `<div class="flash ${flashMsg[0] === 'err' ? 'err' : 'ok'}">${e(flashMsg[1])}</div>` : '';
+
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>${e(titleLbl)} - ${e(site)} Admin</title><link rel="icon" href="${e(assetUrl(fav))}">
+<style>:root{--a:${e(acc)};--a2:${e(acc2)}}</style>
+<link rel="stylesheet" href="/assets/css/admin.css?v=${APP_VERSION}"></head>
+<body>
+<aside class="side" id="side">
+  <a class="logo" href="/adminpannel/"><img src="${e(assetUrl(fav))}" width="30" height="30" style="object-fit:contain;border-radius:8px" alt=""> <span>${e(site)}</span></a>
+  <nav>${navHtml}</nav>
+  <div class="side-foot"><a href="/" target="_blank" rel="noopener">🌐 View site</a><a href="/adminpannel/?p=logout">🔒 Lock &amp; Logout</a></div>
+</aside>
+<div class="content">
+  <header class="top"><button class="burger" id="burger" type="button" aria-label="Menu">☰</button><h1>${e(titleLbl)}</h1>
+    <a class="btn btn-sm" href="/adminpannel/?p=fetch">⬇️ Fetch Games</a></header>
+  ${flashHtml}
+  <main class="inner">${body}</main>
+</div>
+<script src="/assets/js/admin.js?v=${APP_VERSION}"></script>
+</body></html>`;
+}
+
+function send(res, body, status = 200, ctype = 'text/html; charset=utf-8', extraHeaders = {}) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', ctype);
+  res.setHeader('Permissions-Policy', 'gamepad=*, fullscreen=*, autoplay=*, accelerometer=*, gyroscope=*');
+  Object.entries(extraHeaders).forEach(([k, v]) => res.setHeader(k, v));
+  res.end(body);
+}
+
+function redirect(res, loc, cookie = null) {
+  res.statusCode = 302;
+  res.setHeader('Location', loc);
+  if (cookie) res.setHeader('Set-Cookie', cookie);
+  res.end();
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => resolve(querystring.parse(Buffer.concat(chunks).toString('utf8'))));
+  });
+}
+
+module.exports = async (req, res) => {
+  const st = getState();
+  const parsedUrl = new URL(req.url || '/', 'https://gamevoo.local');
+  const rawPath = decodeURIComponent(parsedUrl.pathname);
+  const qs = Object.fromEntries(parsedUrl.searchParams.entries());
+  const host = req.headers.host || 'localhost';
+  const proto = req.headers['x-forwarded-proto'] || 'https';
+  const baseUrl = `${proto}://${host}/`;
+
+  const clean = rawPath.replace(/^\/+|\/+$/g, '');
+  const seg = clean ? clean.split('/') : [];
+  if (clean === 'index.php') seg.length = 0;
+
+  // Handle POST
+  if (req.method === 'POST') {
+    const post = await readBody(req);
+    const pval = (k, d = '') => String(Array.isArray(post[k]) ? post[k][0] : (post[k] != null ? post[k] : d));
+
+    if (seg[0] === 'contact-us') {
+      const name = pval('name').trim().slice(0, 100);
+      const email = pval('email').trim().slice(0, 150);
+      const msg = pval('message').trim().slice(0, 3000);
+      if (name && email.includes('@') && msg.length >= 5 && !pval('website')) {
+        st.messages.unshift({ id: st.nextIds.msg++, name, email, message: msg, is_read: 0, created_at: new Date().toISOString() });
+        saveState(st);
+        return redirect(res, '/contact-us?sent=1');
+      }
+      return redirect(res, '/contact-us?err=1');
+    }
+
+    if (seg[0] === 'adminpannel') {
+      if (pval('gate_form') === '1' || !verifyCookieToken(req.headers.cookie)) {
+        const digest = crypto.createHash('sha256').update(pval('secret_pass')).digest('hex');
+        if (digest === ADMIN_SECRET_SHA256) {
+          const tok = makeCookieToken();
+          return redirect(res, '/adminpannel/', `gvo_gate=${tok}; HttpOnly; SameSite=Lax; Path=/`);
+        }
+        return send(res, renderGate(st, 'Invalid secret password.'), 403);
+      }
+
+      const sub = qs.p || 'dashboard';
+      if (sub === 'games') {
+        const rawIds = post['ids[]'];
+        const ids = (Array.isArray(rawIds) ? rawIds : rawIds ? [rawIds] : []).map(Number).filter(Boolean);
+        const act = pval('bulk');
+        if (ids.length && act) {
+          const idSet = new Set(ids);
+          if (act === 'publish') st.games.forEach((g) => { if (idSet.has(g.id)) g.status = 1; });
+          else if (act === 'unpublish') st.games.forEach((g) => { if (idSet.has(g.id)) g.status = 0; });
+          else if (act === 'feature') st.games.forEach((g) => { if (idSet.has(g.id)) g.featured = 1; });
+          else if (act === 'unfeature') st.games.forEach((g) => { if (idSet.has(g.id)) g.featured = 0; });
+          else if (act === 'delete') st.games = st.games.filter((g) => !idSet.has(g.id));
+          else if (act === 'move' && Number(pval('move_cat')) > 0) {
+            const mc = Number(pval('move_cat'));
+            st.games.forEach((g) => { if (idSet.has(g.id)) g.category_id = mc; });
+          }
+          saveState(st);
+          return redirect(res, '/adminpannel/?p=games&ok=updated');
+        }
+        return redirect(res, '/adminpannel/?p=games');
+      }
+
+      if (sub === 'game_edit') {
+        const gid = parseInt(qs.id || '0', 10) || 0;
+        if (pval('delete') === '1' && gid) {
+          st.games = st.games.filter((g) => g.id !== gid);
+          saveState(st);
+          return redirect(res, '/adminpannel/?p=games');
+        }
+        const title = cleanText(pval('title'), 120);
+        const u = pval('url').trim();
+        const thumb = pval('thumb').trim();
+        let cid = parseInt(pval('category_id', '0'), 10) || 0;
+        if (pval('new_category').trim()) {
+          const cname = pval('new_category').trim().slice(0, 60);
+          let cat = st.categories.find((c) => c.name === cname);
+          if (!cat) {
+            cat = { id: st.nextIds.cat++, name: cname, slug: uniqueSlug(st.categories, cname), description: '' };
+            st.categories.push(cat);
+          }
+          cid = cat.id;
+        }
+        if (title && /^https?:\/\//i.test(u) && thumb && cid) {
+          const slug = uniqueSlug(st.games, pval('slug').trim() || title, gid);
+          const obj = {
+            title, slug, description: pval('description').trim(), thumb, banner: pval('banner').trim(),
+            url: u, url_hash: urlHash(u), category_id: cid,
+            featured: 'featured' in post ? 1 : 0, status: 'status' in post ? 1 : 0,
+          };
+          if (gid) {
+            const idx = st.games.findIndex((x) => x.id === gid);
+            if (idx >= 0) st.games[idx] = { ...st.games[idx], ...obj };
+          } else {
+            st.games.push({ id: st.nextIds.game++, plays: 0, created_at: new Date().toISOString(), ...obj });
+          }
+          saveState(st);
+          return redirect(res, '/adminpannel/?p=games');
+        }
+        return redirect(res, `/adminpannel/?p=game_edit${gid ? `&id=${gid}` : ''}`);
+      }
+
+      if (sub === 'fetch') {
+        const doAct = pval('do');
+        if (doAct === 'fetch') {
+          const cnt = Math.max(1, Math.min(100, parseInt(pval('count', '50'), 10) || 50));
+          const catF = pval('category').trim().toLowerCase();
+          const installed = new Set(st.games.map((g) => g.url_hash));
+          const pool = loadCatalog().filter((g) => (!catF || String(g.c || '').toLowerCase() === catF) && !installed.has(urlHash(g.u)));
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          st.fetched = pool.slice(0, cnt);
+          saveState(st);
+        } else if (doAct === 'install') {
+          const rawPicks = post['pick[]'];
+          const picks = (Array.isArray(rawPicks) ? rawPicks : rawPicks ? [rawPicks] : []).map(Number);
+          picks.forEach((idx) => {
+            const g = st.fetched[idx];
+            if (!g) return;
+            const h = urlHash(g.u);
+            if (st.games.some((x) => x.url_hash === h)) return;
+            let cat = st.categories.find((c) => c.name === g.c);
+            if (!cat) {
+              cat = { id: st.nextIds.cat++, name: g.c, slug: uniqueSlug(st.categories, g.c), description: '' };
+              st.categories.push(cat);
+            }
+            st.games.push({
+              id: st.nextIds.game++, title: cleanText(g.t, 120), slug: uniqueSlug(st.games, g.t),
+              description: cleanText(g.d || '', 4000), thumb: g.i, banner: '', url: g.u, url_hash: h,
+              category_id: cat.id, plays: 0, featured: 0, status: 1, created_at: new Date().toISOString(),
+            });
+          });
+          st.fetched = [];
+          saveState(st);
+        } else if (doAct === 'clear') {
+          st.fetched = [];
+          saveState(st);
+        }
+        return redirect(res, '/adminpannel/?p=fetch');
+      }
+
+      if (sub === 'categories') {
+        const act = pval('act');
+        const cid = parseInt(pval('id', '0'), 10) || 0;
+        const name = pval('name').replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (act === 'add' && name && !st.categories.some((c) => c.name === name)) {
+          st.categories.push({ id: st.nextIds.cat++, name, slug: uniqueSlug(st.categories, name), description: pval('description').trim() });
+        } else if (act === 'save' && cid && name) {
+          const cat = st.categories.find((c) => c.id === cid);
+          if (cat) {
+            cat.name = name;
+            cat.slug = uniqueSlug(st.categories, pval('slug').trim() || name, cid);
+            cat.description = pval('description').trim();
+          }
+        } else if (act === 'delete' && cid && !st.games.some((g) => g.category_id === cid)) {
+          st.categories = st.categories.filter((c) => c.id !== cid);
+        }
+        saveState(st);
+        return redirect(res, '/adminpannel/?p=categories');
+      }
+
+      if (sub === 'posts' && pval('act') === 'delete') {
+        const pid = parseInt(pval('id', '0'), 10) || 0;
+        st.posts = st.posts.filter((p) => p.id !== pid);
+        saveState(st);
+        return redirect(res, '/adminpannel/?p=posts');
+      }
+
+      if (sub === 'post_edit') {
+        const pid = parseInt(qs.id || '0', 10) || 0;
+        const title = pval('title').trim();
+        const content = pval('content');
+        if (title && content.trim()) {
+          const obj = {
+            title, slug: uniqueSlug(st.posts, pval('slug').trim() || title, pid),
+            excerpt: pval('excerpt').trim(), content, image: pval('image').trim(), status: 'status' in post ? 1 : 0,
+          };
+          if (pid) {
+            const idx = st.posts.findIndex((p) => p.id === pid);
+            if (idx >= 0) st.posts[idx] = { ...st.posts[idx], ...obj };
+          } else {
+            st.posts.push({ id: st.nextIds.post++, created_at: new Date().toISOString(), ...obj });
+          }
+          saveState(st);
+        }
+        return redirect(res, '/adminpannel/?p=posts');
+      }
+
+      if (sub === 'pages' && pval('act') === 'delete') {
+        const pid = parseInt(pval('id', '0'), 10) || 0;
+        st.pages = st.pages.filter((p) => p.id !== pid || p.is_system);
+        saveState(st);
+        return redirect(res, '/adminpannel/?p=pages');
+      }
+
+      if (sub === 'page_edit') {
+        const pid = parseInt(qs.id || '0', 10) || 0;
+        const title = pval('title').trim();
+        if (title) {
+          const footer = 'footer' in post ? 1 : 0;
+          const sort = parseInt(pval('sort', '0'), 10) || 0;
+          if (pid) {
+            const pg = st.pages.find((p) => p.id === pid);
+            if (pg) { pg.title = title; pg.content = pval('content'); pg.footer = footer; pg.sort = sort; }
+          } else {
+            st.pages.push({ id: st.nextIds.page++, slug: uniqueSlug(st.pages, pval('slug').trim() || title), title, content: pval('content'), footer, sort, is_system: 0 });
+          }
+          saveState(st);
+        }
+        return redirect(res, '/adminpannel/?p=pages');
+      }
+
+      if (sub === 'messages') {
+        const mid = parseInt(pval('id', '0'), 10) || 0;
+        if (pval('act') === 'delete') st.messages = st.messages.filter((m) => m.id !== mid);
+        else if (pval('act') === 'read') { const m = st.messages.find((x) => x.id === mid); if (m) m.is_read = 1; }
+        saveState(st);
+        return redirect(res, '/adminpannel/?p=messages');
+      }
+
+      if (sub === 'code') {
+        st.settings.ads_enabled = 'ads_enabled' in post ? '1' : '0';
+        st.settings.no_ads_on_game = 'no_ads_on_game' in post ? '1' : '0';
+        st.settings.ad_show_label = 'ad_show_label' in post ? '1' : '0';
+        st.settings.ad_mode = pval('ad_mode', 'adsterra_first');
+        st.settings.adsterra_enabled = 'adsterra_enabled' in post ? '1' : '0';
+        st.settings.adsense_enabled = 'adsense_enabled' in post ? '1' : '0';
+        ['adsterra_popunder', 'adsterra_socialbar', 'adsense_pub_id', 'body_end_code'].forEach((k) => { st.settings[k] = pval(k); });
+        ['header', 'home', 'game_below', 'game_side', 'article', 'footer'].forEach((sKey) => {
+          st.settings[`adsterra_${sKey}`] = pval(`adsterra_${sKey}`);
+          st.settings[`adsense_${sKey}`] = pval(`adsense_${sKey}`);
+        });
+        if ('head' in post) st.headTxt = pval('head');
+        if ('ads' in post) st.adsTxt = pval('ads');
+        saveState(st);
+        return redirect(res, '/adminpannel/?p=code&ok=saved');
+      }
+
+      if (sub === 'settings') {
+        ['site_name', 'tagline', 'contact_email', 'meta_title', 'meta_description', 'meta_keywords', 'home_about', 'gm_publisher', 'gp_sid'].forEach((k) => {
+          st.settings[k] = pval(k).trim();
+        });
+        if (!st.settings.site_name) st.settings.site_name = 'Gamevoo Online';
+        if (/^#[0-9a-f]{6}$/i.test(pval('accent').trim())) st.settings.accent = pval('accent').trim();
+        if (/^#[0-9a-f]{6}$/i.test(pval('accent2').trim())) st.settings.accent2 = pval('accent2').trim();
+        st.settings.default_theme = pval('default_theme') === 'dark' ? 'dark' : 'light';
+        st.settings.theme_toggle = 'theme_toggle' in post ? '1' : '0';
+        st.settings.per_page = String(Math.max(8, Math.min(60, parseInt(pval('per_page', '24'), 10) || 24)));
+        st.settings.blog_per_page = String(Math.max(4, Math.min(30, parseInt(pval('blog_per_page', '10'), 10) || 10)));
+        st.settings.home_posts = String(Math.max(0, Math.min(20, parseInt(pval('home_posts', '6'), 10) || 6)));
+        st.settings.logo = pval('logo_url').trim();
+        st.settings.favicon = pval('favicon_url').trim();
+        saveState(st);
+        return redirect(res, '/adminpannel/?p=settings&ok=saved');
+      }
+
+      return redirect(res, '/adminpannel/');
+    }
+
+    return send(res, 'Bad Request', 400);
+  }
+
+  // Handle GET
+  if (!seg.length) {
+    return send(res, renderHome(st, baseUrl));
+  }
+
+  if (seg[0] === 'adminpannel' && seg.length === 1) {
+    const sub = qs.p || 'dashboard';
+    if (sub === 'logout') {
+      return redirect(res, '/adminpannel/', 'gvo_gate=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
+    }
+    if (!verifyCookieToken(req.headers.cookie)) {
+      return send(res, renderGate(st));
+    }
+    const flashMsg = qs.ok ? ['ok', 'Changes saved.'] : null;
+    return send(res, renderAdmin(st, sub, qs, baseUrl, flashMsg));
+  }
+
+  if (seg[0] === 'games' && seg.length === 1) {
+    const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '24'), 10) || 24));
+    const pubGames = st.games.filter((g) => g.status === 1).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+    const pages = Math.max(1, Math.ceil(pubGames.length / perPage));
+    const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
+    const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
+    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>All Games</span></nav><h1 class="page-title">All Games</h1><p class="muted lead">Browse every free online game on ${e(getSet(st, 'site_name'))}, newest first.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${pagination(pageNum, pages, '/games')}`;
+    return send(res, renderLayout(st, body, `All Free Online Games | ${getSet(st, 'site_name')}`, '', baseUrl));
+  }
+
+  if (seg[0] === 'category' && seg.length === 2) {
+    const c = st.categories.find((x) => x.slug === seg[1]);
+    if (c) {
+      const perPage = Math.max(8, Math.min(60, parseInt(getSet(st, 'per_page', '24'), 10) || 24));
+      const cgames = st.games.filter((g) => g.status === 1 && g.category_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+      const pages = Math.max(1, Math.ceil(cgames.length / perPage));
+      const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
+      const chunk = cgames.slice((pageNum - 1) * perPage, pageNum * perPage);
+      const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <a href="/games">Games</a> &rsaquo; <span>${e(c.name)}</span></nav><h1 class="page-title">${e(c.name)} Games</h1><p class="muted lead">${cgames.length} games in this category, all playable instantly in your browser.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${pagination(pageNum, pages, `/category/${c.slug}`)}`;
+      return send(res, renderLayout(st, body, `Free ${c.name} Games Online | ${getSet(st, 'site_name')}`, '', baseUrl));
+    }
+  }
+
+  if (seg[0] === 'game' && seg.length === 2) {
+    const g = st.games.find((x) => x.slug === seg[1] && x.status === 1);
+    if (g) {
+      g.plays = (g.plays || 0) + 1;
+      const cat = st.categories.find((c) => c.id === g.category_id) || { name: 'Arcade', slug: 'arcade' };
+      const related = st.games.filter((x) => x.status === 1 && x.category_id === g.category_id && x.id !== g.id).slice(0, 12);
+      if (related.length < 12) {
+        const seen = new Set([g.id, ...related.map((r) => r.id)]);
+        related.push(...st.games.filter((x) => x.status === 1 && !seen.has(x.id)).slice(0, 12 - related.length));
+      }
+      const paras = String(g.description || '').trim().split(/\n{2,}/).filter((p) => p.trim()).map((p) => `<p>${e(p.trim())}</p>`).join('');
+      const bgImg = assetUrl(g.banner || g.thumb);
+      const body = `
+<nav class="crumbs"><a href="/">Home</a> &rsaquo; <a href="/category/${e(cat.slug)}">${e(cat.name)}</a> &rsaquo; <span>${e(g.title)}</span></nav>
+<div class="game-layout">
+  <div class="game-main">
+    <h1 class="page-title">${e(g.title)}</h1>
+    <div class="player" id="player" data-src="${e(frameSrc(g, st))}">
+      <div class="cover" style="background-image:url('${e(bgImg)}')">
+        <div class="cover-in">
+          <img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" width="200" height="150">
+          <button type="button" class="btn-play" id="playBtn">&#9654; Play Now</button>
+          <small>Free &middot; No download &middot; Plays in your browser</small>
+        </div>
+      </div>
+    </div>
+    <div class="player-bar">
+      <span class="muted">&#127918; ${e(fmtNum(g.plays))} plays &middot; <a href="/category/${e(cat.slug)}">${e(cat.name)}</a></span>
+      <span><button type="button" class="btn-sm" id="reloadBtn">&#8635; Reload</button> <button type="button" class="btn-sm" id="fsBtn">&#9974; Fullscreen</button></span>
+    </div>
+    ${renderAd(st, 'game_below', true)}
+    <section class="prose box"><h2>About ${e(g.title)}</h2>${paras}</section>
+  </div>
+  <aside class="game-side">
+    ${renderAd(st, 'game_side', true)}
+    <h3>More games you may like</h3>
+    <div class="grid grid-side">${related.slice(0, 6).map(gameCard).join('')}</div>
+  </aside>
+</div>
+<section><div class="sec-head"><h2>Related games</h2></div>${gameGrid(related.slice(6), 'grid-sm')}</section>`;
+      return send(res, renderLayout(st, body, `${g.title} - Play Free Online | ${getSet(st, 'site_name')}`, '', baseUrl, true));
+    }
+  }
+
+  if (seg[0] === 'search' && seg.length === 1) {
+    const qStr = String(qs.q || '').trim().slice(0, 60);
+    const matches = qStr ? st.games.filter((g) => g.status === 1 && g.title.toLowerCase().includes(qStr.toLowerCase())).sort((a, b) => b.plays - a.plays) : [];
+    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>Search</span></nav><h1 class="page-title">${qStr ? `Search results for "${e(qStr)}"` : 'Search games'}</h1><p class="muted lead">${qStr ? `${matches.length} game(s) found.` : 'Type a game name in the search box above.'}</p>${matches.length ? gameGrid(matches.slice(0, 48)) : '<div class="empty">No games found.</div>'}`;
+    return send(res, renderLayout(st, body, `Search | ${getSet(st, 'site_name')}`, qStr, baseUrl));
+  }
+
+  if (seg[0] === 'blog' && seg.length === 1) {
+    const pubPosts = st.posts.filter((p) => p.status === 1).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const cards = pubPosts
+      .map(
+        (p) =>
+          `<a class="post-card" href="/blog/${e(p.slug)}">${p.image ? `<img loading="lazy" src="${e(assetUrl(p.image))}" alt="${e(p.title)}">` : ''}<span class="pc-body"><small>${e(fmtDate(p.created_at))}</small><b>${e(p.title)}</b><span>${e(excerpt(p.excerpt || p.content, 130))}</span></span></a>`
+      )
+      .join('');
+    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>Blog</span></nav><h1 class="page-title">Blog</h1><p class="muted lead">Tips, guides and ideas for getting more out of free online games.</p><div class="posts">${cards}</div>`;
+    return send(res, renderLayout(st, body, `Blog | ${getSet(st, 'site_name')}`, '', baseUrl));
+  }
+
+  if (seg[0] === 'blog' && seg.length === 2) {
+    const p = st.posts.find((x) => x.slug === seg[1] && x.status === 1);
+    if (p) {
+      const others = st.posts.filter((x) => x.status === 1 && x.id !== p.id).slice(0, 3);
+      const otherCards = others
+        .map((o) => `<a class="post-card" href="/blog/${e(o.slug)}">${o.image ? `<img loading="lazy" src="${e(assetUrl(o.image))}" alt="${e(o.title)}">` : ''}<span class="pc-body"><small>${e(fmtDate(o.created_at))}</small><b>${e(o.title)}</b></span></a>`)
+        .join('');
+      const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <a href="/blog">Blog</a> &rsaquo; <span>${e(p.title)}</span></nav><article class="article"><h1 class="page-title">${e(p.title)}</h1><p class="muted small">Published ${e(fmtDate(p.created_at))} &middot; ${e(getSet(st, 'site_name'))}</p>${p.image ? `<img class="article-img" src="${e(assetUrl(p.image))}" alt="${e(p.title)}">` : ''}${renderAd(st, 'article', false)}<div class="prose">${fillTokens(p.content, st, baseUrl)}</div></article>${others.length ? `<section><div class="sec-head"><h2>More articles</h2></div><div class="posts">${otherCards}</div></section>` : ''}`;
+      return send(res, renderLayout(st, body, `${p.title} | ${getSet(st, 'site_name')}`, '', baseUrl));
+    }
+  }
+
+  if (seg.length === 1) {
+    const p = st.pages.find((x) => x.slug === seg[0]);
+    if (p) {
+      let extra = '';
+      if (p.slug === 'contact-us') {
+        if ('sent' in qs) extra = '<div class="notice ok">Thank you! Your message has been received.</div>';
+        else {
+          extra = `${'err' in qs ? '<div class="notice err">Please fill in your name, a valid email and a message.</div>' : ''}<form method="post" class="form box" action="/contact-us"><label>Your name<input name="name" required maxlength="100"></label><label>Email address<input type="email" name="email" required maxlength="150"></label><label>Message<textarea name="message" rows="6" required maxlength="3000"></textarea></label><input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn-play" type="submit">Send message</button></form>`;
+        }
+      }
+      const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>${e(p.title)}</span></nav><article class="article narrow"><h1 class="page-title">${e(p.title)}</h1><div class="prose">${fillTokens(p.content, st, baseUrl)}</div>${extra}</article>`;
+      return send(res, renderLayout(st, body, `${p.title} | ${getSet(st, 'site_name')}`, '', baseUrl));
+    }
+  }
+
+  if (clean === 'sitemap.xml') {
+    const urls = [baseUrl, `${baseUrl}games`, `${baseUrl}blog`];
+    st.categories.forEach((c) => urls.push(`${baseUrl}category/${c.slug}`));
+    st.games.filter((g) => g.status === 1).forEach((g) => urls.push(`${baseUrl}game/${g.slug}`));
+    st.posts.filter((p) => p.status === 1).forEach((p) => urls.push(`${baseUrl}blog/${p.slug}`));
+    st.pages.forEach((p) => urls.push(`${baseUrl}${p.slug}`));
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${e(u)}</loc></url>`).join('')}</urlset>`;
+    return send(res, xml, 200, 'application/xml; charset=utf-8');
+  }
+
+  return send(res, renderLayout(st, '<div class="empty big404"><h1>404</h1><p>Sorry, we could not find that page.</p><p><a class="btn-play" href="/">Back to home</a> <a class="btn-sm" href="/games">Browse games</a></p></div>', `Page not found | ${getSet(st, 'site_name')}`, '', baseUrl), 404);
+};

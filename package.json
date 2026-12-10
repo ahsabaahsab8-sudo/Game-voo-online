@@ -1,0 +1,9 @@
+{
+  "name": "gamevoo-online",
+  "version": "1.2.1",
+  "private": true,
+  "description": "Gamevoo Online - HTML5 Game Portal",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
