@@ -6,7 +6,7 @@ const querystring = require('querystring');
 const ROOT = process.cwd();
 const TMP_STATE = '/tmp/gamevoo_state.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.2';
 
 function e(s) {
   return String(s == null ? '' : s)
@@ -109,15 +109,16 @@ function uniqueSlug(list, base, exceptId = 0) {
 }
 
 function buildInitialState() {
+  const adFrame = (k, w, h) => `<iframe src="/adframe?k=${k}&w=${w}&h=${h}" width="${w}" height="${h}" frameborder="0" scrolling="no" style="border:0;max-width:100%;display:block;margin:0 auto"></iframe>`;
   const AD_POP = '<script data-cfasync="false" src="https://afders.org/1/b6797cd89084df64b5fb5624be0a3069"></script>';
   const AD_SB = '<script data-cfasync="false" src="https://bicea.org/14/a69393b45389b9e4c41008fd7572fada"></script>';
   const AD_NAT = '<script async fetchpriority="high" data-cfasync="false" src="https://bicea.org/21/a011aef61ee352de5fb1e192e900e579"></script><div id="container-a011aef61ee352de5fb1e192e900e579"></div>';
-  const AD_468 = "<script>atOptions={'key':'83ed6dcf2a5d4862894a1bfeea1aaee6','format':'iframe','height':60,'width':468,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/83ed6dcf2a5d4862894a1bfeea1aaee6\"></script>";
-  const AD_160_300 = "<script>atOptions={'key':'2f7f463b4a7c33f746d8ee23636b392f','format':'iframe','height':300,'width':160,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/2f7f463b4a7c33f746d8ee23636b392f\"></script>";
-  const AD_320 = "<script>atOptions={'key':'7d4f467ffae40b52f39e8d0f38d22e03','format':'iframe','height':50,'width':320,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/7d4f467ffae40b52f39e8d0f38d22e03\"></script>";
-  const AD_728 = "<script>atOptions={'key':'8e9fa9591112c08622ff9c9f02c51bf5','format':'iframe','height':90,'width':728,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/8e9fa9591112c08622ff9c9f02c51bf5\"></script>";
-  const AD_160_600 = "<script>atOptions={'key':'67761f7d5913176ed7966b15ed470402','format':'iframe','height':600,'width':160,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/67761f7d5913176ed7966b15ed470402\"></script>";
-  const AD_300 = "<script>atOptions={'key':'5b20850b69b8986bca22bd7f567bdfce','format':'iframe','height':250,'width':300,'params':{}};</script><script data-cfasync=\"false\" src=\"https://bicea.org/22/5b20850b69b8986bca22bd7f567bdfce\"></script>";
+  const AD_468 = adFrame('83ed6dcf2a5d4862894a1bfeea1aaee6', 468, 60);
+  const AD_160_300 = adFrame('2f7f463b4a7c33f746d8ee23636b392f', 160, 300);
+  const AD_320 = adFrame('7d4f467ffae40b52f39e8d0f38d22e03', 320, 50);
+  const AD_728 = adFrame('8e9fa9591112c08622ff9c9f02c51bf5', 728, 90);
+  const AD_160_600 = adFrame('67761f7d5913176ed7966b15ed470402', 160, 600);
+  const AD_300 = adFrame('5b20850b69b8986bca22bd7f567bdfce', 300, 250);
 
   const settings = {
     site_name: 'Gamevoo Online',
@@ -368,8 +369,8 @@ function renderAd(st, slot, isGame = false) {
   if (custom) parts.push(custom);
   const c = parts.join('\n').trim();
   if (!c) return '';
-  const lbl = getSet(st, 'ad_show_label', '1') === '1' ? '<span class="ad-label">Advertisement</span>' : '';
-  return `<div class="ad ad-${e(slot)}">${lbl}${c}</div>`;
+  const lbl = getSet(st, 'ad_show_label', '1') === '1' ? '<span class="gv-spot-lbl">Sponsored</span>' : '';
+  return `<div class="gv-spot gv-spot-${e(slot)}">${lbl}${c}</div>`;
 }
 
 function navCategories(st) {
@@ -757,7 +758,7 @@ ${pagination(pg, pages, '/adminpannel/?p=games')}`;
     body = `<div class="bar-row"><p class="muted"><b>${st.posts.length}</b> article(s).</p><a class="btn" href="/adminpannel/?p=post_edit">+ New article</a></div><table class="tbl full"><thead><tr><th></th><th>Title</th><th>URL</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
   } else if (sub === 'post_edit') {
     const pid = parseInt(qs.id || '0', 10) || 0;
-    const p = (pid && st.posts.find((x) => x.id === pid)) || { title: '', slug: '', excerpt: '', content: '', image: 'assets/img/post-1.svg', status: 1 };
+    const p = (pid && st.posts.find((x) => x.id === pid)) || { title: '', slug: '', excerpt: '', content: '', image: 'assets/img/post-1.jpg', status: 1 };
     body = `
 <form method="post" action="/adminpannel/?p=post_edit${pid ? `&id=${pid}` : ''}" class="panel form">
   <div class="cols"><label>Title<input name="title" value="${e(p.title)}" required maxlength="200"></label>
@@ -1273,6 +1274,20 @@ module.exports = async (req, res) => {
   }
 
   // Handle GET
+  if (seg[0] === 'adframe' && seg.length === 1) {
+    const k = String(qs.k || '').replace(/[^a-f0-9]/gi, '');
+    const w = Math.max(120, Math.min(1000, parseInt(qs.w || '728', 10) || 728));
+    const h = Math.max(40, Math.min(800, parseInt(qs.h || '90', 10) || 90));
+    if (!/^[a-f0-9]{16,64}$/i.test(k)) return send(res, 'Bad Request', 400, 'text/plain');
+    return send(
+      res,
+      `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;display:flex;align-items:center;justify-content:center;width:100%;height:100%}</style></head><body><script>atOptions={'key':'${k}','format':'iframe','height':${h},'width':${w},'params':{}};</script><script data-cfasync="false" src="https://bicea.org/22/${k}"></script></body></html>`,
+      200,
+      'text/html; charset=utf-8',
+      { 'X-Robots-Tag': 'noindex, nofollow' }
+    );
+  }
+
   if (!seg.length) {
     return send(res, renderHome(st, baseUrl));
   }

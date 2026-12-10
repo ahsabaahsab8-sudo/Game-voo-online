@@ -8,7 +8,7 @@ $title = $meta['title'] ?? setting('meta_title', $site);
 $desc = $meta['description'] ?? setting('meta_description');
 $canon = $meta['canonical'] ?? (site_origin() . strtok($_SERVER['REQUEST_URI'] ?? '/', '?'));
 $logo = setting('logo'); $fav = setting('favicon') ?: 'assets/img/favicon.svg';
-$ogImg = $meta['image'] ?? ($logo ? abs_url($logo) : abs_url('assets/img/post-1.svg'));
+$ogImg = $meta['image'] ?? ($logo ? abs_url($logo) : abs_url('assets/img/post-1.jpg'));
 $cats = nav_categories();
 $fpages = rows('SELECT slug, title FROM pages WHERE footer = 1 ORDER BY sort, id');
 $q = trim((string)($_GET['q'] ?? ''));

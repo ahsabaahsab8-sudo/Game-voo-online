@@ -211,8 +211,8 @@ function ad($slot) {
     if ($custom !== '') { $parts[] = $custom; }
     $c = trim(implode("\n", $parts));
     if ($c === '') { return ''; }
-    $lbl = setting('ad_show_label', '1') === '1' ? '<span class="ad-label">Advertisement</span>' : '';
-    return '<div class="ad ad-' . e($slot) . '">' . $lbl . $c . '</div>';
+    $lbl = setting('ad_show_label', '1') === '1' ? '<span class="gv-spot-lbl">Sponsored</span>' : '';
+    return '<div class="gv-spot gv-spot-' . e($slot) . '">' . $lbl . $c . '</div>';
 }
 function head_code() {
     $f = ROOT . '/head.txt';

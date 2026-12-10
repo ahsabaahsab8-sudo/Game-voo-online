@@ -5,7 +5,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
 define('ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.2.1');
+define('APP_VERSION', '1.2.2');
 if (PHP_VERSION_ID < 70400) { http_response_code(500); die('PHP 7.4 or newer is required.'); }
 
 $__dir = dirname(str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '/index.php'));

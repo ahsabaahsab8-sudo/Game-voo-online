@@ -953,21 +953,25 @@ section {
 }
 
 /* ---------- Ads ---------- */
-.ad {
+.gv-spot {
   margin: 20px auto;
   text-align: center;
   min-height: 50px;
   max-width: 100%;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
-.ad-label {
+.gv-spot-lbl {
   display: block;
   font-size: 10px;
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--muted);
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 
 /* ---------- Forms & Notices ---------- */

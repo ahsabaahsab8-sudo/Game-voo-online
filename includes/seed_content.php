@@ -80,7 +80,7 @@ $posts = [];
 $posts[] = [
     'title' => 'How to Pick the Right Browser Game for Your Mood',
     'excerpt' => 'Short on time, mentally tired, or craving a real challenge? Use this practical guide to match the right browser game genre to how you feel.',
-    'image' => 'assets/img/post-1.svg',
+    'image' => 'assets/img/post-1.jpg',
     'content' => <<<'HTML'
 <p>With hundreds of instant-play browser games available at your fingertips on <strong>{site_name}</strong>, the hardest decision is rarely how to play—it is choosing what to launch first. Different genres ask for completely different kinds of energy. Matching a game to your current mood turns a random click into a genuinely refreshing break.</p>
 <h2>When you only have five minutes</h2>
@@ -105,7 +105,7 @@ HTML,
 $posts[] = [
     'title' => '5 Science-Backed Benefits of Playing Puzzle Games Every Day',
     'excerpt' => 'Spending just ten minutes a day on logic and pattern puzzles can sharpen working memory, concentration, and flexible problem solving.',
-    'image' => 'assets/img/post-2.svg',
+    'image' => 'assets/img/post-2.jpg',
     'content' => <<<'HTML'
 <p>Puzzle games are among the most enduring categories in browser gaming, and their popularity goes far beyond passing time. Because puzzles require active pattern recognition and deliberate decision-making, short daily sessions act like targeted exercise for everyday thinking skills.</p>
 <h2>1. Sharper sustained attention</h2>
@@ -126,7 +126,7 @@ HTML,
 $posts[] = [
     'title' => 'Getting the Best Performance From Browser Games on Any Device',
     'excerpt' => 'Experiencing frame drops or slow loads? Follow these practical steps to make HTML5 games run smoothly on laptops, phones, and older PCs.',
-    'image' => 'assets/img/post-3.svg',
+    'image' => 'assets/img/post-3.jpg',
     'content' => <<<'HTML'
 <p>Modern HTML5 games use WebGL, Canvas, and Web Audio to deliver rich graphics directly inside a web tab without plugins. Even lightweight titles, however, share memory and GPU resources with everything else open on your device. If a game feels sluggish or stuttery, a few quick adjustments usually restore smooth frame rates.</p>
 <h2>Close background tabs and heavy extensions</h2>
@@ -150,7 +150,7 @@ HTML,
 $posts[] = [
     'title' => 'Why HTML5 Replaced Flash and Transformed Instant Web Gaming',
     'excerpt' => 'From clunky third-party plugins to fast, cross-device WebGL experiences—how open web standards reshaped the way millions play online.',
-    'image' => 'assets/img/post-4.svg',
+    'image' => 'assets/img/post-4.jpg',
     'content' => <<<'HTML'
 <p>For more than a decade, browser gaming meant installing proprietary plugins, dismissing security warnings, and waiting for separate players to load. Today, clicking a game on <strong>{site_name}</strong> launches interactive 2D and 3D worlds in seconds across Windows, macOS, Android, and iOS. That shift happened because open HTML5 standards matured into a true game engine platform.</p>
 <h2>No plugins, no security headaches</h2>
@@ -168,7 +168,7 @@ HTML,
 $posts[] = [
     'title' => 'Top Strategies to Beat High-Score Endless Runner Games',
     'excerpt' => 'Stop crashing at the exact same speed threshold. Learn how top players read ahead, manage rhythm, and stay calm during high-speed runs.',
-    'image' => 'assets/img/post-5.svg',
+    'image' => 'assets/img/post-5.jpg',
     'content' => <<<'HTML'
 <p>Endless runners look deceptively simple: jump, slide, switch lanes, collect coins, repeat. Yet after the first minute, speed ramps up sharply and a single mistimed tap ends the run. High-score consistency is not about frantic clicking—it comes down to vision habits and rhythm control.</p>
 <h2>Look ahead of your character, not at your character</h2>
@@ -190,7 +190,7 @@ HTML,
 $posts[] = [
     'title' => 'The Art of Match-Three: Patterns, Combos, and Board Control',
     'excerpt' => 'Randomly swapping tiles only gets you so far. Discover how working from the bottom and setting up cascades changes match-three strategy.',
-    'image' => 'assets/img/post-6.svg',
+    'image' => 'assets/img/post-6.jpg',
     'content' => <<<'HTML'
 <p>Match-three games are easy to learn in ten seconds, which is why they remain perennial favorites on <strong>{site_name}</strong>. Once stages introduce limited move counters, locked tiles, or multi-layered blockers, however, casual swapping runs out of steam. Mastering a few core principles turns luck into consistent wins.</p>
 <h2>Work from the bottom of the board upward</h2>
@@ -208,7 +208,7 @@ HTML,
 $posts[] = [
     'title' => 'How Short 10-Minute Gaming Breaks Can Boost Daily Focus',
     'excerpt' => 'Restoring mental energy does not always require stepping away for an hour. Learn how structured micro-breaks improve afternoon concentration.',
-    'image' => 'assets/img/post-7.svg',
+    'image' => 'assets/img/post-7.jpg',
     'content' => <<<'HTML'
 <p>Working or studying for hours without a pause rarely produces better results. Mental fatigue builds quietly: reading speeds drop, small errors creep in, and motivation stalls. Structured micro-breaks—brief 8-to-12-minute pauses between deep focus blocks—help reset attention without derailing your day.</p>
 <h2>Why active breaks beat passive scrolling</h2>
@@ -229,7 +229,7 @@ HTML,
 $posts[] = [
     'title' => 'Best Two-Player Browser Games to Share on One Keyboard',
     'excerpt' => 'No extra controllers or second PC needed. Here is how local two-player browser games turn one screen into instant social fun.',
-    'image' => 'assets/img/post-8.svg',
+    'image' => 'assets/img/post-8.jpg',
     'content' => <<<'HTML'
 <p>Long before online matchmaking lobbies existed, some of the best gaming memories happened sitting side by side in front of the same screen. Local two-player HTML5 games keep that tradition alive—requiring nothing more than a single browser window and a shared keyboard.</p>
 <h2>How shared-keyboard controls work</h2>
@@ -251,7 +251,7 @@ HTML,
 $posts[] = [
     'title' => 'Understanding Game Physics: Why Trajectory and Timing Matter',
     'excerpt' => 'From parabolic arcs in launcher games to momentum in platformers, grasping basic game physics makes tough levels dramatically easier.',
-    'image' => 'assets/img/post-9.svg',
+    'image' => 'assets/img/post-9.jpg',
     'content' => <<<'HTML'
 <p>Many of the most satisfying browser games rely on physics engines—systems that simulate gravity, friction, bounce, and momentum in real time. Whether you are aiming a cannon, balancing cargo on a truck, or swinging across gaps, understanding how games model motion turns guesswork into precision.</p>
 <h2>Mastering parabolic arcs</h2>
@@ -269,7 +269,7 @@ HTML,
 $posts[] = [
     'title' => 'A Guide to Classic Arcade Genres: Shooters, Platformers, and Brick Breakers',
     'excerpt' => 'Why do 40-year-old arcade formulas still feel thrilling today? Take a closer look at the timeless mechanics behind classic web arcade hits.',
-    'image' => 'assets/img/post-10.svg',
+    'image' => 'assets/img/post-10.jpg',
     'content' => <<<'HTML'
 <p>Trends in graphics change every year, yet classic arcade genres continue to thrive in modern web browsers. The reason is simple: arcade design strips away filler and focuses on immediate readability, responsive controls, and escalating risk-reward loops.</p>
 <h2>Space and wave shooters</h2>
@@ -287,7 +287,7 @@ HTML,
 $posts[] = [
     'title' => 'How Racing Browser Games Teach Reaction Speed and Line Control',
     'excerpt' => 'Even lightweight arcade racers reward real cornering fundamentals. Learn how braking early and hitting apexes shaves seconds off every lap.',
-    'image' => 'assets/img/post-11.svg',
+    'image' => 'assets/img/post-11.jpg',
     'content' => <<<'HTML'
 <p>Racing games are perennial favorites on <strong>{site_name}</strong> because every fraction of a second counts. While holding the accelerator key works on straightaways, tight hairpins and weaving traffic quickly expose sloppy steering. Borrowing two or three real-world racing habits transforms lap times immediately.</p>
 <h2>Slow in, fast out</h2>
@@ -304,7 +304,7 @@ HTML,
 $posts[] = [
     'title' => 'Word and Logic Games: Building Vocabulary and Sharp Thinking',
     'excerpt' => 'Crosswords, anagrams, and deduction grids blend entertainment with language mastery. Here is how to level up your word-game scores.',
-    'image' => 'assets/img/post-12.svg',
+    'image' => 'assets/img/post-12.jpg',
     'content' => <<<'HTML'
 <p>Not every great browser game relies on fast thumbs. Word search puzzles, anagram builders, crossword grids, and logic deduction games engage language recall and analytical thinking at a comfortable, unhurried pace.</p>
 <h2>Smart tricks for anagram and letter-wheel games</h2>
@@ -323,7 +323,7 @@ HTML,
 $posts[] = [
     'title' => 'Safe Online Gaming for Families: Practical Tips for Parents and Kids',
     'excerpt' => 'Browser games can be fun, creative, and educational for kids when paired with clear boundaries and thoughtful supervision.',
-    'image' => 'assets/img/post-13.svg',
+    'image' => 'assets/img/post-13.jpg',
     'content' => <<<'HTML'
 <p>Instant-play web portals make it easy for families to enjoy quick puzzle, sports, and creative games together without installing unknown software on a shared computer. Still, smart digital habits help keep online play positive, balanced, and age-appropriate.</p>
 <h2>Choose curated, no-download platforms</h2>
@@ -345,7 +345,7 @@ HTML,
 $posts[] = [
     'title' => 'Mobile vs. Desktop Browser Gaming: Which Controls Work Best?',
     'excerpt' => 'Touchscreens shine for swiping and tapping, while keyboards excel at precision movement. Here is how to pick the right device for each game.',
-    'image' => 'assets/img/post-14.svg',
+    'image' => 'assets/img/post-14.jpg',
     'content' => <<<'HTML'
 <p>Thanks to responsive HTML5 layouts, almost every title on <strong>{site_name}</strong> loads smoothly on both smartphones and desktop computers. Still, the input method you choose dramatically affects comfort and high scores. Knowing which genres belong on touch versus keyboard saves plenty of frustration.</p>
 <h2>Where touchscreens win effortlessly</h2>
@@ -365,7 +365,7 @@ HTML,
 $posts[] = [
     'title' => 'The Psychology of Flow State: Why Simple Games Feel So Rewarding',
     'excerpt' => 'Why do minimalist arcade and puzzle games captivate players more deeply than overly complex titles? The secret lies in balanced flow.',
-    'image' => 'assets/img/post-15.svg',
+    'image' => 'assets/img/post-15.jpg',
     'content' => <<<'HTML'
 <p>Have you ever started a minimalist block puzzle intending to play one round, only to realize fifteen minutes passed effortlessly? Psychologists call that sensation <strong>flow</strong>—a state of focused absorption where challenge and skill align in just the right balance.</p>
 <h2>The three ingredients of game flow</h2>
@@ -385,7 +385,7 @@ HTML,
 $posts[] = [
     'title' => 'How to Improve Hand-Eye Coordination Through Action Mini-Games',
     'excerpt' => 'Rhythm, aiming, and dodging mini-games train visual tracking and response timing. Use these drills to sharpen your reflexes naturally.',
-    'image' => 'assets/img/post-16.svg',
+    'image' => 'assets/img/post-16.jpg',
     'content' => <<<'HTML'
 <p>Hand-eye coordination is simply how smoothly your visual system communicates with your hands to execute timely movements. Action, rhythm, and aiming browser games provide low-stakes, repeatable practice that builds sharper visual tracking and cleaner timing.</p>
 <h2>Start with predictable rhythm games</h2>
@@ -402,7 +402,7 @@ HTML,
 $posts[] = [
     'title' => 'Tower Defense Fundamentals: Placement, Upgrades, and Economy',
     'excerpt' => 'Struggling on late enemy waves? Master chokepoints, damage synergy, and early economy management to hold the line effortlessly.',
-    'image' => 'assets/img/post-17.svg',
+    'image' => 'assets/img/post-17.jpg',
     'content' => <<<'HTML'
 <p>Tower defense games are among the deepest strategy experiences available in a browser. While early waves let you drop turrets almost anywhere, later waves punish poor spacing and wasted gold. Applying three core tactical rules dramatically improves survival rates.</p>
 <h2>1. Build around bends and intersections</h2>
@@ -423,7 +423,7 @@ HTML,
 $posts[] = [
     'title' => 'Sports Simulation Games in the Browser: Quick Matches, Real Tactics',
     'excerpt' => 'From penalty shootouts to arcade basketball and billiards, browser sports games pack authentic timing and tactics into two-minute matches.',
-    'image' => 'assets/img/post-18.svg',
+    'image' => 'assets/img/post-18.jpg',
     'content' => <<<'HTML'
 <p>Console sports simulations can take an hour just to finish a single match and navigate franchise menus. Browser sports games capture the thrill of competition in fast, accessible bursts—letting you step onto the pitch, court, or pool table within seconds.</p>
 <h2>Timing beats button mashing</h2>
@@ -439,7 +439,7 @@ HTML,
 $posts[] = [
     'title' => 'How to Fix Common Browser Lag, Audio Glitches, and Touch Issues',
     'excerpt' => 'No sound after pressing Play, or sluggish controls on an older browser? Use this quick troubleshooting checklist to fix common glitches fast.',
-    'image' => 'assets/img/post-19.svg',
+    'image' => 'assets/img/post-19.jpg',
     'content' => <<<'HTML'
 <p>HTML5 games are remarkably reliable, yet differences across browsers, privacy extensions, and operating systems occasionally cause minor hiccups like muted audio, frozen frames, or unresponsive keys. Most issues take less than thirty seconds to resolve.</p>
 <h2>1. Game loads with no sound</h2>
@@ -460,7 +460,7 @@ HTML,
 $posts[] = [
     'title' => 'Building Your Personal Bookmark Playlist of Instant-Play Favorites',
     'excerpt' => 'Stop spending half your break searching for something to play. Organize a smart mini-playlist of go-to browser games for every occasion.',
-    'image' => 'assets/img/post-20.svg',
+    'image' => 'assets/img/post-20.jpg',
     'content' => <<<'HTML'
 <p>Have you ever sat down for a quick ten-minute break and spent eight of those minutes scrolling endlessly trying to pick a game? Just like curating a music playlist for workouts or focus, keeping a small personal rotation of favorite browser games on <strong>{site_name}</strong> guarantees instant enjoyment every time.</p>
 <h2>The 4-Slot Rotation Method</h2>
