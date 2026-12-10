@@ -3,7 +3,7 @@ $id = (int)($_GET['id'] ?? 0);
 $p = $id ? row('SELECT * FROM pages WHERE id = ?', [$id]) : null;
 if ($id && !$p) { flash('Page not found.', 'err'); redirect(aurl('pages')); }
 $p = $p ?: ['title' => '', 'slug' => '', 'content' => '', 'footer' => 1, 'sort' => (int)val('SELECT COALESCE(MAX(sort),0)+1 FROM pages'), 'is_system' => 0];
-$reserved = ['game', 'games', 'category', 'blog', 'search', 'admin', 'install', 'assets', 'uploads', 'includes', 'templates', 'data', 'sitemap', 'index'];
+$reserved = ['game', 'games', 'category', 'blog', 'search', 'admin', 'adminpannel', 'install', 'assets', 'uploads', 'includes', 'templates', 'data', 'sitemap', 'index'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $title = trim(strip_tags($_POST['title'] ?? '')); $content = (string)($_POST['content'] ?? '');

@@ -71,13 +71,13 @@ code{background:#f1f5f9;padding:1px 6px;border-radius:6px}textarea{width:100%;he
 <?php if ($installed && !$done): ?>
   <p class="sub">This site is already installed.</p>
   <p>For security, delete the <code>install</code> folder from your server. To reinstall, delete <code>config.php</code> and <code>install.lock</code> first and use an empty database.</p>
-  <a class="btn" href="<?= e($home) ?>">Open site</a><a class="btn" href="<?= e($home) ?>admin/">Admin panel</a>
+  <a class="btn" href="<?= e($home) ?>">Open site</a><a class="btn" href="<?= e($home) ?>adminpannel/">Admin panel</a>
 <?php elseif ($done): ?>
   <p class="sub">Installation complete ✔</p>
   <p>Your portal is live with <b>120 games</b>, <b>20 articles</b> and the standard pages (About, Contact, Privacy, Terms, DMCA).</p>
   <?php if ($manualCfg): ?><div class="err">Could not write <code>config.php</code>. Create it in the site's main folder with this content:</div><textarea readonly><?= e($manualCfg) ?></textarea><?php endif; ?>
   <p class="warn">Important: delete the <code>install</code> folder now (you can also do it from the admin dashboard).</p>
-  <a class="btn" href="<?= e($home) ?>">View site</a><a class="btn" href="<?= e($home) ?>admin/">Go to admin</a>
+  <a class="btn" href="<?= e($home) ?>">View site</a><a class="btn" href="<?= e($home) ?>adminpannel/">Go to admin</a>
 <?php else: ?>
   <p class="sub">Installer - takes about a minute.</p>
   <ul><?php foreach ($req as $label => $ok): ?><li class="<?= $ok ? 'ok' : (isset($hard[$label]) ? 'bad' : 'warn') ?>"><?= $ok ? '✔' : (isset($hard[$label]) ? '✖' : '!') ?> <?= e($label) ?></li><?php endforeach; ?></ul>

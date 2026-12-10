@@ -7,7 +7,7 @@ start_session();
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
 
-function aurl($p = 'dashboard', $params = []) { return url('admin/') . '?' . http_build_query(array_merge(['p' => $p], $params)); }
+function aurl($p = 'dashboard', $params = []) { return url('adminpannel/') . '?' . http_build_query(array_merge(['p' => $p], $params)); }
 function badge($on, $yes = 'Published', $no = 'Hidden') { return '<span class="badge ' . ($on ? 'b-ok' : 'b-off') . '">' . ($on ? $yes : $no) . '</span>'; }
 function editor_toolbar($id) {
     return '<div class="toolbar" data-target="' . e($id) . '"><button type="button" data-tag="strong">B</button><button type="button" data-tag="em"><i>I</i></button>'
@@ -25,7 +25,35 @@ $accent2 = preg_match('/^#[0-9a-f]{6}$/i', setting('accent2', '#0ea5e9')) ? sett
 $themeVars = '<style>:root{--a:' . e($accent) . ';--a2:' . e($accent2) . '}</style>';
 
 /* ---------- logout ---------- */
-if (($_GET['p'] ?? '') === 'logout') { $_SESSION = []; session_destroy(); redirect(url('admin/')); }
+if (($_GET['p'] ?? '') === 'logout') { $_SESSION = []; session_destroy(); redirect(url('adminpannel/')); }
+
+/* ---------- secret access gate ---------- */
+define('ADMIN_SECRET_SHA256', '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8');
+if (empty($_SESSION['admin_gate_ok'])) {
+    $gerr = '';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['gate_form'] ?? '') === '1') {
+        csrf_check();
+        $locked = ($_SESSION['gate_fails'] ?? 0) >= 6 && time() - ($_SESSION['gate_fail_t'] ?? 0) < 600;
+        if ($locked) { $gerr = 'Too many attempts. Please wait 10 minutes.'; }
+        elseif (hash_equals(ADMIN_SECRET_SHA256, hash('sha256', (string)($_POST['secret_pass'] ?? '')))) {
+            session_regenerate_id(true);
+            $_SESSION['admin_gate_ok'] = true; $_SESSION['gate_fails'] = 0;
+            redirect(url('adminpannel/'));
+        } else {
+            $_SESSION['gate_fails'] = ($_SESSION['gate_fails'] ?? 0) + 1; $_SESSION['gate_fail_t'] = time();
+            sleep(1); $gerr = 'Invalid secret password.';
+        }
+    }
+    ?><!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Restricted Access - <?= e($site) ?></title>
+    <link rel="icon" href="<?= e(asset($fav)) ?>">
+    <?= $themeVars ?>
+    <link rel="stylesheet" href="<?= e(url('assets/css/admin.css')) ?>?v=<?= APP_VERSION ?>"></head><body class="login-body">
+    <form method="post" class="login-box"><img src="<?= e(asset($logo ?: $fav)) ?>" width="56" height="56" style="object-fit:contain;margin:0 auto;border-radius:12px" alt=""><h1>Restricted Access</h1><p class="muted">Enter secret password to continue</p>
+    <?php if ($gerr): ?><div class="flash err"><?= e($gerr) ?></div><?php endif; ?>
+    <?= csrf_field() ?><input type="hidden" name="gate_form" value="1"><label>Secret password<input type="password" name="secret_pass" autofocus required autocomplete="off"></label>
+    <button class="btn" type="submit">Unlock</button><p class="small"><a href="<?= e(url('')) ?>">&larr; Back to site</a></p></form></body></html><?php
+    exit;
+}
 
 /* ---------- login ---------- */
 if (empty($_SESSION['admin_id'])) {
@@ -96,7 +124,7 @@ $active = $activeMap[$__page] ?? $__page;
     <a class="btn btn-sm" href="<?= e(aurl('fetch')) ?>">⬇️ Fetch Games</a>
     <a class="btn btn-sm btn-dev" href="<?= e(DEV_URL) ?>" target="_blank" rel="noopener" title="YouTube channel">▶ Developed by <?= e(DEV_NAME) ?></a></header>
   <?php if (is_dir(ROOT . '/install')): ?><div class="flash warn">⚠️ Security: the <code>install</code> folder still exists.
-    <form method="post" action="<?= e(url('admin/') . '?do=rm_install') ?>" style="display:inline"><?= csrf_field() ?><button class="btn btn-sm btn-danger" type="submit">Delete it now</button></form></div><?php endif; ?>
+    <form method="post" action="<?= e(url('adminpannel/') . '?do=rm_install') ?>" style="display:inline"><?= csrf_field() ?><button class="btn btn-sm btn-danger" type="submit">Delete it now</button></form></div><?php endif; ?>
   <?php foreach (flash() ?: [] as $f): ?><div class="flash <?= $f[0] === 'ok' ? 'ok' : 'err' ?>"><?= e($f[1]) ?></div><?php endforeach; ?>
   <main class="inner"><?= $body ?></main>
 </div>

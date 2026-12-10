@@ -3,7 +3,7 @@ $links = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     if (($_POST['act'] ?? '') === 'generate') {
-        $robots = "User-agent: *\nAllow: /\nDisallow: " . rtrim(BASE_PATH, '/') . "/admin/\nDisallow: " . rtrim(BASE_PATH, '/') . "/install/\nDisallow: " . rtrim(BASE_PATH, '/') . "/search\n\nSitemap: " . abs_url('sitemap.xml') . "\n";
+        $robots = "User-agent: *\nAllow: /\nDisallow: " . rtrim(BASE_PATH, '/') . "/adminpannel/\nDisallow: " . rtrim(BASE_PATH, '/') . "/install/\nDisallow: " . rtrim(BASE_PATH, '/') . "/search\n\nSitemap: " . abs_url('sitemap.xml') . "\n";
         $ok = @file_put_contents(ROOT . '/robots.txt', $robots) !== false;
         $_SESSION['gen'] = true;
         flash($ok ? 'Done! robots.txt was written and your sitemap is ready (it updates itself automatically).' : 'Sitemap is ready, but robots.txt could not be written (folder not writable).', $ok ? 'ok' : 'err');
