@@ -5,6 +5,7 @@
 <?= ad('home') ?>
 <?php if ($games): ?>
   <?= game_grid($games) ?>
+  <?= ad('listing_bottom') ?>
   <?= pagination($page, $pages, $base) ?>
 <?php else: ?>
   <div class="empty">No games found. <a href="<?= e(url('games')) ?>">Browse all games</a></div>

@@ -243,10 +243,18 @@ function body_end_code() {
             }
             $sb = trim(setting('adsterra_socialbar'));
             if ($sb !== '') { $out[] = $sb; }
-            $sl = trim(setting('adsterra_smartlink'));
-            if ($sl !== '' && preg_match('~^https?://~i', $sl)) {
+            $slList = array_values(array_filter([
+                trim(setting('adsterra_smartlink')),
+                trim(setting('adsterra_smartlink_2')),
+                trim(setting('adsterra_smartlink_3')),
+            ], function ($u) { return $u !== '' && preg_match('~^https?://~i', $u); }));
+            if ($slList) {
                 $sec = max(5, min(600, (int)setting('adsterra_smartlink_interval', 30)));
-                $out[] = '<script>(function(){var u=' . json_encode($sl) . ',ms=' . ($sec * 1000) . ',k="gvo_sl_ts";function go(e){if(e&&e.target&&e.target.closest&&e.target.closest("input,textarea,select"))return;var now=Date.now(),last=0;try{last=parseInt(sessionStorage.getItem(k)||"0",10)||0}catch(_){}if(now-last>=ms){try{sessionStorage.setItem(k,String(now))}catch(_){}window.open(u,"_blank","noopener,noreferrer")}}document.addEventListener("click",go,true);})();</script>';
+                $out[] = '<script>(function(){var urls=' . json_encode($slList) . ',ms=' . ($sec * 1000) . ',k="gvo_sl_ts",ki="gvo_sl_i";function go(e){if(e&&e.target&&e.target.closest&&e.target.closest("input,textarea,select"))return;var now=Date.now(),last=0,idx=0;try{last=parseInt(sessionStorage.getItem(k)||"0",10)||0;idx=parseInt(sessionStorage.getItem(ki)||"0",10)||0}catch(_){}if(now-last>=ms){var u=urls[idx%urls.length];try{sessionStorage.setItem(k,String(now));sessionStorage.setItem(ki,String(idx+1))}catch(_){}window.open(u,"_blank","noopener,noreferrer")}}document.addEventListener("click",go,true);})();</script>';
+            }
+            $sticky = trim(setting('adsterra_sticky_bottom'));
+            if ($sticky !== '') {
+                $out[] = '<div class="ad-sticky" id="adSticky" style="position:fixed;bottom:0;left:0;right:0;z-index:90;background:var(--bg2);border-top:1px solid var(--line);padding:6px 36px 6px 8px;text-align:center"><button type="button" onclick="this.parentNode.remove()" style="position:absolute;right:8px;top:6px;border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer" aria-label="Close ad">&times;</button>' . $sticky . '</div>';
             }
         }
     }

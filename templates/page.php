@@ -17,4 +17,5 @@
       </form>
     <?php endif; ?>
   <?php endif; ?>
+  <?= ad('page_bottom') ?>
 </article>

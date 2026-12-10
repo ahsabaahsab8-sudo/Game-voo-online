@@ -3,16 +3,24 @@ $slots = [
     'header' => ['Below header (every page)', '728x90 Leaderboard / Responsive'],
     'home' => ['Home & listing top', '728x90 / Native Banner / In-Feed'],
     'home_mid' => ['Home — between New & Most Played', '728x90 / Native Banner'],
-    'home_cat' => ['Home — between Category rows', '728x90 / Native Banner'],
+    'home_cat' => ['Home — before Category rows', '728x90 / Native Banner'],
+    'home_cat_1' => ['Home — after Category row 1', '728x90 / Native Banner'],
+    'home_cat_2' => ['Home — after Category row 2', '728x90 / Native Banner'],
+    'home_cat_3' => ['Home — after Category row 3', '728x90 / Native Banner'],
+    'home_cat_4' => ['Home — after Category row 4', '728x90 / Native Banner'],
     'home_bottom' => ['Home — above About section', '728x90 / Native Banner'],
+    'listing_bottom' => ['Listing / Search / Category bottom', '728x90 / Native Banner'],
     'game_top' => ['Game page — above player', '728x90 / Responsive'],
     'game_below' => ['Game page — below player', '728x90 / 468x60 / Responsive'],
     'game_side' => ['Game page — sidebar top', '300x250 / 160x600'],
     'game_side_bottom' => ['Game page — sidebar bottom', '300x250 / 160x600'],
+    'game_related' => ['Game page — above Related Games', '728x90 / Native Banner'],
     'article' => ['Blog article — top', 'In-Article / Native / 300x250'],
     'article_bottom' => ['Blog article — bottom', '728x90 / Native Banner'],
-    'blog_list' => ['Blog listing page', '728x90 / Native Banner'],
-    'page_top' => ['Static pages (About/Privacy/etc.)', '728x90 / Responsive'],
+    'blog_list' => ['Blog listing — top', '728x90 / Native Banner'],
+    'blog_bottom' => ['Blog listing — bottom', '728x90 / Native Banner'],
+    'page_top' => ['Static pages — top', '728x90 / Responsive'],
+    'page_bottom' => ['Static pages — bottom', '728x90 / Responsive'],
     'footer' => ['Above footer (every page)', '728x90 / Native Banner'],
 ];
 $modes = [
@@ -50,7 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     set_setting('adsterra_popunder_pos', ($_POST['adsterra_popunder_pos'] ?? 'body') === 'head' ? 'head' : 'body');
     set_setting('adsterra_socialbar', (string)($_POST['adsterra_socialbar'] ?? ''));
     set_setting('adsterra_smartlink', trim((string)($_POST['adsterra_smartlink'] ?? '')));
+    set_setting('adsterra_smartlink_2', trim((string)($_POST['adsterra_smartlink_2'] ?? '')));
+    set_setting('adsterra_smartlink_3', trim((string)($_POST['adsterra_smartlink_3'] ?? '')));
     set_setting('adsterra_smartlink_interval', (string)max(5, min(600, (int)($_POST['adsterra_smartlink_interval'] ?? 30))));
+    set_setting('adsterra_sticky_bottom', (string)($_POST['adsterra_sticky_bottom'] ?? ''));
     set_setting('adsterra_default_wide', (string)($_POST['adsterra_default_wide'] ?? ''));
     set_setting('adsterra_default_side', (string)($_POST['adsterra_default_side'] ?? ''));
     foreach (array_keys($slots) as $k) {
@@ -132,13 +143,24 @@ $popPos = setting('adsterra_popunder_pos', 'body');
       </select>
     </label>
     <div class="cols">
-      <label>Smartlink URL <small>(opens on user click with cooldown)</small>
-        <input name="adsterra_smartlink" value="<?= e(setting('adsterra_smartlink')) ?>" placeholder="https://www.highperformanceformat.com/...">
+      <label>Smartlink URL #1 <small>(rotates on click with cooldown)</small>
+        <input name="adsterra_smartlink" value="<?= e(setting('adsterra_smartlink')) ?>" placeholder="https://...">
+      </label>
+      <label>Smartlink URL #2 <small>(optional rotation)</small>
+        <input name="adsterra_smartlink_2" value="<?= e(setting('adsterra_smartlink_2')) ?>" placeholder="https://...">
+      </label>
+    </div>
+    <div class="cols">
+      <label>Smartlink URL #3 <small>(optional rotation)</small>
+        <input name="adsterra_smartlink_3" value="<?= e(setting('adsterra_smartlink_3')) ?>" placeholder="https://...">
       </label>
       <label>Smartlink Cooldown (seconds) <small>(default: 30 seconds)</small>
         <input type="number" min="5" max="600" name="adsterra_smartlink_interval" value="<?= e(setting('adsterra_smartlink_interval', 30)) ?>">
       </label>
     </div>
+    <label>Sticky Bottom Floating Banner <small>(stays pinned at bottom of screen across all pages)</small>
+      <textarea name="adsterra_sticky_bottom" rows="2" class="mono" placeholder="Paste 320x50 / 728x90 sticky banner code"><?= e(setting('adsterra_sticky_bottom')) ?></textarea>
+    </label>
     <h3>Auto-Fill Banners <small class="muted">(paste once to fill every empty banner zone site-wide)</small></h3>
     <div class="cols">
       <label>Default Wide Banner <small>(auto-fills all 12 wide slots unless overridden below)</small>

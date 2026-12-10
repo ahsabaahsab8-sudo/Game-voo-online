@@ -138,9 +138,12 @@ function buildInitialState() {
     adsterra_popunder_pos: 'body',
     adsterra_socialbar: process.env.ADSTERRA_SOCIALBAR || '',
     adsterra_smartlink: process.env.ADSTERRA_SMARTLINK || '',
+    adsterra_smartlink_2: process.env.ADSTERRA_SMARTLINK_2 || '',
+    adsterra_smartlink_3: process.env.ADSTERRA_SMARTLINK_3 || '',
     adsterra_smartlink_interval: process.env.ADSTERRA_SMARTLINK_INTERVAL || '30',
     adsterra_default_wide: process.env.ADSTERRA_DEFAULT_WIDE || '',
     adsterra_default_side: process.env.ADSTERRA_DEFAULT_SIDE || '',
+    adsterra_sticky_bottom: process.env.ADSTERRA_STICKY_BOTTOM || '',
     adsense_enabled: '0',
     adsense_pub_id: '',
     adsense_auto_ads: '0',
@@ -256,7 +259,12 @@ function saveState(st) {
 
 function getSet(st, k, d = '') {
   const v = st.settings[k];
-  return v !== undefined && v !== '' ? String(v) : String(d);
+  if (v !== undefined && v !== '') return String(v);
+  if (/^adsterra_/i.test(k)) {
+    const ev = process.env[k.toUpperCase()];
+    if (ev !== undefined && ev !== '') return String(ev);
+  }
+  return String(d);
 }
 
 function fillTokens(htmlStr, st, baseUrl) {
@@ -394,10 +402,18 @@ function renderLayout(st, content, title = '', query = '', baseUrl = '/', isGame
       if (getSet(st, 'adsterra_popunder_pos', 'body') === 'head') headExtra += '\n' + getSet(st, 'adsterra_popunder');
       else bodyEnd += getSet(st, 'adsterra_popunder') + '\n';
       bodyEnd += getSet(st, 'adsterra_socialbar') + '\n';
-      const sl = getSet(st, 'adsterra_smartlink').trim();
-      if (sl && /^https?:\/\//i.test(sl)) {
+      const slList = [
+        getSet(st, 'adsterra_smartlink').trim(),
+        getSet(st, 'adsterra_smartlink_2').trim(),
+        getSet(st, 'adsterra_smartlink_3').trim(),
+      ].filter((u) => u && /^https?:\/\//i.test(u));
+      if (slList.length) {
         const sec = Math.max(5, Math.min(600, parseInt(getSet(st, 'adsterra_smartlink_interval', '30'), 10) || 30));
-        bodyEnd += `<script>(function(){var u=${JSON.stringify(sl)},ms=${sec * 1000},k="gvo_sl_ts";function go(e){if(e&&e.target&&e.target.closest&&e.target.closest("input,textarea,select"))return;var now=Date.now(),last=0;try{last=parseInt(sessionStorage.getItem(k)||"0",10)||0}catch(_){}if(now-last>=ms){try{sessionStorage.setItem(k,String(now))}catch(_){}window.open(u,"_blank","noopener,noreferrer")}}document.addEventListener("click",go,true);})();</script>\n`;
+        bodyEnd += `<script>(function(){var urls=${JSON.stringify(slList)},ms=${sec * 1000},k="gvo_sl_ts",ki="gvo_sl_i";function go(e){if(e&&e.target&&e.target.closest&&e.target.closest("input,textarea,select"))return;var now=Date.now(),last=0,idx=0;try{last=parseInt(sessionStorage.getItem(k)||"0",10)||0;idx=parseInt(sessionStorage.getItem(ki)||"0",10)||0}catch(_){}if(now-last>=ms){var u=urls[idx%urls.length];try{sessionStorage.setItem(k,String(now));sessionStorage.setItem(ki,String(idx+1))}catch(_){}window.open(u,"_blank","noopener,noreferrer")}}document.addEventListener("click",go,true);})();</script>\n`;
+      }
+      const sticky = getSet(st, 'adsterra_sticky_bottom').trim();
+      if (sticky) {
+        bodyEnd += `<div class="ad-sticky" id="adSticky" style="position:fixed;bottom:0;left:0;right:0;z-index:90;background:var(--bg2);border-top:1px solid var(--line);padding:6px 36px 6px 8px;text-align:center"><button type="button" onclick="this.parentNode.remove()" style="position:absolute;right:8px;top:6px;border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer" aria-label="Close ad">&times;</button>${sticky}</div>\n`;
       }
     }
     bodyEnd += getSet(st, 'body_end_code');
@@ -485,9 +501,9 @@ function renderHome(st, baseUrl) {
   const chips = cats.map((c) => `<a href="/category/${e(c.slug)}">${e(c.name)} <small>${c.n}</small></a>`).join('');
   const catSections = byCount
     .slice(0, 4)
-    .map((c) => {
+    .map((c, ci) => {
       const gs = pubGames.filter((g) => g.category_id === c.id).slice(0, 6);
-      return `<section><div class="sec-head"><h2>${e(c.name)} Games</h2><a href="/category/${e(c.slug)}">See all &rarr;</a></div>${gameGrid(gs, 'grid-sm')}</section>`;
+      return `<section><div class="sec-head"><h2>${e(c.name)} Games</h2><a href="/category/${e(c.slug)}">See all &rarr;</a></div>${gameGrid(gs, 'grid-sm')}</section>${renderAd(st, `home_cat_${ci + 1}`, false)}`;
     })
     .join('');
 
@@ -767,16 +783,24 @@ ${pagination(pg, pages, '/adminpannel/?p=games')}`;
       ['header', 'Below header (every page)', '728x90 Leaderboard / Responsive'],
       ['home', 'Home & listing top', '728x90 / Native Banner / In-Feed'],
       ['home_mid', 'Home — between New & Most Played', '728x90 / Native Banner'],
-      ['home_cat', 'Home — between Category rows', '728x90 / Native Banner'],
+      ['home_cat', 'Home — before Category rows', '728x90 / Native Banner'],
+      ['home_cat_1', 'Home — after Category row 1', '728x90 / Native Banner'],
+      ['home_cat_2', 'Home — after Category row 2', '728x90 / Native Banner'],
+      ['home_cat_3', 'Home — after Category row 3', '728x90 / Native Banner'],
+      ['home_cat_4', 'Home — after Category row 4', '728x90 / Native Banner'],
       ['home_bottom', 'Home — above About section', '728x90 / Native Banner'],
+      ['listing_bottom', 'Listing / Search / Category bottom', '728x90 / Native Banner'],
       ['game_top', 'Game page — above player', '728x90 / Responsive'],
       ['game_below', 'Game page — below player', '728x90 / 468x60 / Responsive'],
       ['game_side', 'Game page — sidebar top', '300x250 / 160x600'],
       ['game_side_bottom', 'Game page — sidebar bottom', '300x250 / 160x600'],
+      ['game_related', 'Game page — above Related Games', '728x90 / Native Banner'],
       ['article', 'Blog article — top', 'In-Article / Native / 300x250'],
       ['article_bottom', 'Blog article — bottom', '728x90 / Native Banner'],
-      ['blog_list', 'Blog listing page', '728x90 / Native Banner'],
-      ['page_top', 'Static pages (About/Privacy/etc.)', '728x90 / Responsive'],
+      ['blog_list', 'Blog listing — top', '728x90 / Native Banner'],
+      ['blog_bottom', 'Blog listing — bottom', '728x90 / Native Banner'],
+      ['page_top', 'Static pages — top', '728x90 / Responsive'],
+      ['page_bottom', 'Static pages — bottom', '728x90 / Responsive'],
       ['footer', 'Above footer (every page)', '728x90 / Native Banner'],
     ];
     const modes = [
@@ -814,8 +838,11 @@ ${pagination(pg, pages, '/adminpannel/?p=games')}`;
     <div class="bar-row"><h3 style="margin:0">Adsterra Configuration</h3><label class="chk"><input type="checkbox" name="adsterra_enabled" ${asOn ? 'checked' : ''}> Enable Adsterra</label></div>
     <div class="cols"><label>Popunder Script<textarea name="adsterra_popunder" rows="2" class="mono">${e(getSet(st, 'adsterra_popunder'))}</textarea></label>
     <label>Social Bar Script<textarea name="adsterra_socialbar" rows="2" class="mono">${e(getSet(st, 'adsterra_socialbar'))}</textarea></label></div>
-    <div class="cols"><label>Smartlink URL <small>(opens on user click with cooldown)</small><input name="adsterra_smartlink" value="${e(getSet(st, 'adsterra_smartlink'))}" placeholder="https://..."></label>
+    <div class="cols"><label>Smartlink URL #1 <small>(rotates on click with cooldown)</small><input name="adsterra_smartlink" value="${e(getSet(st, 'adsterra_smartlink'))}" placeholder="https://..."></label>
+    <label>Smartlink URL #2 <small>(optional rotation)</small><input name="adsterra_smartlink_2" value="${e(getSet(st, 'adsterra_smartlink_2'))}" placeholder="https://..."></label></div>
+    <div class="cols"><label>Smartlink URL #3 <small>(optional rotation)</small><input name="adsterra_smartlink_3" value="${e(getSet(st, 'adsterra_smartlink_3'))}" placeholder="https://..."></label>
     <label>Smartlink Cooldown (seconds)<input type="number" min="5" max="600" name="adsterra_smartlink_interval" value="${e(getSet(st, 'adsterra_smartlink_interval', '30'))}"></label></div>
+    <label>Sticky Bottom Floating Banner <small>(pinned at bottom of screen on all pages)</small><textarea name="adsterra_sticky_bottom" rows="2" class="mono">${e(getSet(st, 'adsterra_sticky_bottom'))}</textarea></label>
     <h3>Auto-Fill Banners <small class="muted">(paste once to fill every empty zone site-wide)</small></h3>
     <div class="cols"><label>Default Wide Banner <small>(auto-fills all 12 wide slots unless overridden below)</small><textarea name="adsterra_default_wide" rows="2" class="mono">${e(getSet(st, 'adsterra_default_wide'))}</textarea></label>
     <label>Default Sidebar Banner <small>(auto-fills game sidebar top &amp; bottom)</small><textarea name="adsterra_default_side" rows="2" class="mono">${e(getSet(st, 'adsterra_default_side'))}</textarea></label></div>
@@ -1186,9 +1213,9 @@ module.exports = async (req, res) => {
         st.settings.ad_mode = pval('ad_mode', 'adsterra_first');
         st.settings.adsterra_enabled = 'adsterra_enabled' in post ? '1' : '0';
         st.settings.adsense_enabled = 'adsense_enabled' in post ? '1' : '0';
-        ['adsterra_popunder', 'adsterra_socialbar', 'adsterra_smartlink', 'adsterra_default_wide', 'adsterra_default_side', 'adsense_pub_id', 'body_end_code'].forEach((k) => { st.settings[k] = pval(k); });
+        ['adsterra_popunder', 'adsterra_socialbar', 'adsterra_smartlink', 'adsterra_smartlink_2', 'adsterra_smartlink_3', 'adsterra_default_wide', 'adsterra_default_side', 'adsterra_sticky_bottom', 'adsense_pub_id', 'body_end_code'].forEach((k) => { st.settings[k] = pval(k); });
         st.settings.adsterra_smartlink_interval = String(Math.max(5, Math.min(600, parseInt(pval('adsterra_smartlink_interval', '30'), 10) || 30)));
-        ['header', 'home', 'home_mid', 'home_cat', 'home_bottom', 'game_top', 'game_below', 'game_side', 'game_side_bottom', 'article', 'article_bottom', 'blog_list', 'page_top', 'footer'].forEach((sKey) => {
+        ['header', 'home', 'home_mid', 'home_cat', 'home_cat_1', 'home_cat_2', 'home_cat_3', 'home_cat_4', 'home_bottom', 'listing_bottom', 'game_top', 'game_below', 'game_side', 'game_side_bottom', 'game_related', 'article', 'article_bottom', 'blog_list', 'blog_bottom', 'page_top', 'page_bottom', 'footer'].forEach((sKey) => {
           st.settings[`adsterra_${sKey}`] = pval(`adsterra_${sKey}`);
           st.settings[`adsense_${sKey}`] = pval(`adsense_${sKey}`);
         });
@@ -1245,7 +1272,7 @@ module.exports = async (req, res) => {
     const pages = Math.max(1, Math.ceil(pubGames.length / perPage));
     const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
     const chunk = pubGames.slice((pageNum - 1) * perPage, pageNum * perPage);
-    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>All Games</span></nav><h1 class="page-title">All Games</h1><p class="muted lead">Browse every free online game on ${e(getSet(st, 'site_name'))}, newest first.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${pagination(pageNum, pages, '/games')}`;
+    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>All Games</span></nav><h1 class="page-title">All Games</h1><p class="muted lead">Browse every free online game on ${e(getSet(st, 'site_name'))}, newest first.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, '/games')}`;
     return send(res, renderLayout(st, body, `All Free Online Games | ${getSet(st, 'site_name')}`, '', baseUrl));
   }
 
@@ -1257,7 +1284,7 @@ module.exports = async (req, res) => {
       const pages = Math.max(1, Math.ceil(cgames.length / perPage));
       const pageNum = Math.max(1, Math.min(pages, parseInt(qs.page || '1', 10) || 1));
       const chunk = cgames.slice((pageNum - 1) * perPage, pageNum * perPage);
-      const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <a href="/games">Games</a> &rsaquo; <span>${e(c.name)}</span></nav><h1 class="page-title">${e(c.name)} Games</h1><p class="muted lead">${cgames.length} games in this category, all playable instantly in your browser.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${pagination(pageNum, pages, `/category/${c.slug}`)}`;
+      const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <a href="/games">Games</a> &rsaquo; <span>${e(c.name)}</span></nav><h1 class="page-title">${e(c.name)} Games</h1><p class="muted lead">${cgames.length} games in this category, all playable instantly in your browser.</p>${renderAd(st, 'home', false)}${gameGrid(chunk)}${renderAd(st, 'listing_bottom', false)}${pagination(pageNum, pages, `/category/${c.slug}`)}`;
       return send(res, renderLayout(st, body, `Free ${c.name} Games Online | ${getSet(st, 'site_name')}`, '', baseUrl));
     }
   }
@@ -1303,6 +1330,7 @@ module.exports = async (req, res) => {
     ${renderAd(st, 'game_side_bottom', true)}
   </aside>
 </div>
+${renderAd(st, 'game_related', true)}
 <section><div class="sec-head"><h2>Related games</h2></div>${gameGrid(related.slice(6), 'grid-sm')}</section>`;
       return send(res, renderLayout(st, body, `${g.title} - Play Free Online | ${getSet(st, 'site_name')}`, '', baseUrl, true));
     }
@@ -1323,7 +1351,7 @@ module.exports = async (req, res) => {
           `<a class="post-card" href="/blog/${e(p.slug)}">${p.image ? `<img loading="lazy" src="${e(assetUrl(p.image))}" alt="${e(p.title)}">` : ''}<span class="pc-body"><small>${e(fmtDate(p.created_at))}</small><b>${e(p.title)}</b><span>${e(excerpt(p.excerpt || p.content, 130))}</span></span></a>`
       )
       .join('');
-    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>Blog</span></nav><h1 class="page-title">Blog</h1><p class="muted lead">Tips, guides and ideas for getting more out of free online games.</p>${renderAd(st, 'blog_list', false)}<div class="posts">${cards}</div>`;
+    const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>Blog</span></nav><h1 class="page-title">Blog</h1><p class="muted lead">Tips, guides and ideas for getting more out of free online games.</p>${renderAd(st, 'blog_list', false)}<div class="posts">${cards}</div>${renderAd(st, 'blog_bottom', false)}`;
     return send(res, renderLayout(st, body, `Blog | ${getSet(st, 'site_name')}`, '', baseUrl));
   }
 
@@ -1349,7 +1377,7 @@ module.exports = async (req, res) => {
           extra = `${'err' in qs ? '<div class="notice err">Please fill in your name, a valid email and a message.</div>' : ''}<form method="post" class="form box" action="/contact-us"><label>Your name<input name="name" required maxlength="100"></label><label>Email address<input type="email" name="email" required maxlength="150"></label><label>Message<textarea name="message" rows="6" required maxlength="3000"></textarea></label><input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn-play" type="submit">Send message</button></form>`;
         }
       }
-      const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>${e(p.title)}</span></nav><article class="article narrow"><h1 class="page-title">${e(p.title)}</h1>${renderAd(st, 'page_top', false)}<div class="prose">${fillTokens(p.content, st, baseUrl)}</div>${extra}</article>`;
+      const body = `<nav class="crumbs"><a href="/">Home</a> &rsaquo; <span>${e(p.title)}</span></nav><article class="article narrow"><h1 class="page-title">${e(p.title)}</h1>${renderAd(st, 'page_top', false)}<div class="prose">${fillTokens(p.content, st, baseUrl)}</div>${extra}${renderAd(st, 'page_bottom', false)}</article>`;
       return send(res, renderLayout(st, body, `${p.title} | ${getSet(st, 'site_name')}`, '', baseUrl));
     }
   }

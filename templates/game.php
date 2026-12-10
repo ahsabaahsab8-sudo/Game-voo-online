@@ -36,6 +36,7 @@ echo jsonld(['@context' => 'https://schema.org', '@type' => 'VideoGame', 'name' 
     <?= ad('game_side_bottom') ?>
   </aside>
 </div>
+<?= ad('game_related') ?>
 <section>
   <div class="sec-head"><h2>Related games</h2></div>
   <?= game_grid(array_slice($related, 6), 'grid-sm') ?>

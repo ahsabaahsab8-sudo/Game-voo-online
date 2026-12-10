@@ -12,4 +12,5 @@
   <?php endforeach; ?>
 </div>
 <?= pagination($page, $pages, url('blog')) ?>
+<?= ad('blog_bottom') ?>
 <?php else: ?><div class="empty">No articles yet.</div><?php endif; ?>

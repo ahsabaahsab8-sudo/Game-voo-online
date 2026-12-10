@@ -28,11 +28,12 @@
 
 <?= ad('home_cat') ?>
 
-<?php foreach ($catRows as $cr): list($c, $gs) = $cr; ?>
+<?php $ci = 1; foreach ($catRows as $cr): list($c, $gs) = $cr; ?>
 <section>
   <div class="sec-head"><h2><?= e($c['name']) ?> Games</h2><a href="<?= e(cat_link($c)) ?>">See all &rarr;</a></div>
   <?= game_grid($gs, 'grid-sm') ?>
 </section>
+<?= ad('home_cat_' . $ci++) ?>
 <?php endforeach; ?>
 
 <?php if ($posts): ?>
